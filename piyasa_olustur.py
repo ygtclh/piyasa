@@ -11,7 +11,7 @@ URL = 'https://www.federalreserve.gov/newsevents/pressreleases/monetary{d}a.htm'
 MEETINGS = ['20250129', '20250319', '20250507', '20250618', '20250730', '20250917', '20251029', '20251210', '20260128', '20260318', '20260429', '20260617', '20260729', '20260916', '20261028', '20261209', '20270127', '20270317', '20270428', '20270609', '20270728', '20270915', '20271117', '20280126']
 AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 TR_TITLE = {'raise': 'Artırım', 'maintain': 'Sabit', 'lower': 'İndirim'}
-NO_SPACE_BEFORE = {'”', ':', ')', '!', ',', '’', '?', ';', '%', '.'}
+NO_SPACE_BEFORE = {'.', ';', ',', '?', ':', ')', '!', '%', '”', '’'}
 TOKEN = re.compile("\\n\\s*\\n|\\d+(?:-\\d+)?/\\d+|\\w+(?:[-'’.,]\\w+)*|[^\\w\\s]")
 _cache = {}
 
@@ -319,18 +319,47 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
 .hk{color:var(--neg)}.dv{color:var(--pos)}.nt{color:var(--mut)}
 .dpr{margin:.6rem 0 0;padding-left:1.1rem;font-size:.86rem}.dpr li{margin:.2rem 0}
 .dpn{font-size:.78rem;color:var(--mut);margin:.5rem 0 0}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;flex-wrap:wrap}
+.top .lead{margin:.3rem 0 .8rem}
+.main{display:grid;gap:14px;grid-template-columns:1fr}
+.fine{margin-top:.9rem;font-size:.78rem;color:var(--mut)}.fine b{color:#f6d9a4}
+@media(min-width:1200px) and (min-height:640px){
+ html,body{height:100%;overflow:hidden}
+ body{padding:12px 18px}
+ .page{max-width:1560px;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px}
+ h1{font-size:1.45rem}.top{align-items:center}.top .lead{margin:0;font-size:.95rem}
+ .main{grid-template-columns:minmax(0,1.1fr) minmax(0,1.9fr);min-height:0;gap:12px}
+ .main>.panel{margin:0;min-height:0;overflow:auto;padding:.7rem 1rem;scrollbar-width:thin}
+ .fgrid{margin:.45rem 0}.fgrid .v{font-size:1.05rem}.fgrid>div{padding:.4rem .6rem}
+ .fed .read{font-size:.86rem;margin:.3rem 0}.fed h3,.dp h3{margin:.55rem 0 .2rem}.fed details{margin-top:.45rem}
+ .fed .chg li{padding:.3rem 0;font-size:.86rem}.fed .act{margin:.5rem 0 0}.fed .stamp{margin:.5rem 0 0}
+ .dpt th,.dpt td{padding:.25rem .3rem}.dpr{font-size:.82rem;margin:.4rem 0 0}.dpr li{margin:.12rem 0}
+ .dpg svg{max-height:calc(100vh - 235px)}
+ .fine{margin:0;font-size:.74rem}
+}
+@media(min-width:1200px) and (min-height:640px) and (max-height:800px){
+ .fed .read,.dpi{display:none}
+ .fed .chg li:nth-child(n+3){display:none}
+ .dpt th,.dpt td{padding:.16rem .3rem;font-size:.8rem}.dpr li{margin:.05rem 0}
+ .fed .fgrid .s{font-size:.72rem}
+}
+@media(min-width:1200px) and (min-height:640px) and (max-height:700px){
+ .fed .stamp,.dps{display:none}
+ .dpg svg{max-height:calc(100vh - 195px)}
+}
 @media(max-width:900px){.fgrid{grid-template-columns:1fr}.dpg{grid-template-columns:1fr}.dpg>div:first-child{overflow-x:auto}.dpg svg{min-width:600px}}
 </style>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div class="page">
- <header>
+ <header class="top">
   <h1>Piyasa Pusulası</h1>
   <p class="lead">Fed'in son kararı ve dot plot (faiz beklentileri) Fed'in sitesinden otomatik gelir.</p>
  </header>
- <!--FED_OZET-->
- <!--DOT_PLOT-->
- <p class="warn"><b>Bu bir tahmin değil.</b> Sayfa Fed'in yayınladığı metin ve verileri özetler, kural tabanlı basit okumalar ekler. Yatırım tavsiyesi değildir; gerçek piyasalar bu okumalara uymayabilir.</p>
- <footer>Bilgilendirme ve eğitim amaçlıdır. Kararlarını kendi araştırmanla ver. Sayfa hiçbir kişisel veri toplamaz.</footer>
+ <div class="main">
+  <!--FED_OZET-->
+  <!--DOT_PLOT-->
+ </div>
+ <div class="fine"><b>Bu bir tahmin değil.</b> Sayfa Fed'in yayınladığı metin ve verileri özetler, kural tabanlı basit okumalar ekler. Yatırım tavsiyesi değildir; gerçek piyasalar bu okumalara uymayabilir. Kararlarını kendi araştırmanla ver. Sayfa hiçbir kişisel veri toplamaz.</div>
 </div>
 <script>
 (function(){
@@ -720,7 +749,7 @@ def dot_blogu(new_d, found, cur_mid):
     note = "" if ayni else f'<p class="dpn">Bu toplantıda yeni dot plot yok (SEP yılda 4 kez yayınlanır). Gösterilen son yayınlanan dot plot: {E(fmt_date(sd))}.</p>'
     return f"""<section class="panel dp" id="dp" aria-label="Dot plot">
    <div class="fh"><h2>Dot plot: Fed'in faiz beklentisi <small>{E(fmt_date(sd))}</small></h2>{chip}</div>
-   <p class="dpn" style="margin-top:.4rem">Her mavi nokta, bir Fed yetkilisinin ilgili yıl sonu için uygun gördüğü faiz seviyesidir (hedef aralığın orta noktası). Turuncu çizgi medyandır, yani ortadaki yetkilinin tahmini.</p>
+   <p class="dpn dpi" style="margin-top:.4rem">Her mavi nokta, bir Fed yetkilisinin ilgili yıl sonu için uygun gördüğü faiz seviyesidir (hedef aralığın orta noktası). Turuncu çizgi medyandır, yani ortadaki yetkilinin tahmini.</p>
    <div class="dpg">
     <div>{dot_svg(sep, cur_mid)}</div>
     <div>
@@ -729,7 +758,7 @@ def dot_blogu(new_d, found, cur_mid):
     </div>
    </div>
    {note}
-   <p class="dpn">Kaynak: federalreserve.gov (Summary of Economic Projections). Kural tabanlı otomatik okuma, kesin yorum değildir. Fark sütunu Fed'in tablodaki yuvarlanmış (0,1) değerlerinden hesaplanır.</p>
+   <p class="dpn dps">Kaynak: federalreserve.gov (Summary of Economic Projections). Kural tabanlı otomatik okuma, kesin yorum değildir. Fark sütunu Fed'in tablodaki yuvarlanmış (0,1) değerlerinden hesaplanır.</p>
   </section>"""
 
 
