@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-Piyasa Pusulası (otomatik): son FOMC kararını Fed'in sitesinden çekip sayfanın en üstüne koyar.
+Piyasa Pusulası (otomatik): son FOMC kararını ve dot plot'u Fed'in sitesinden çekip sayfa üretir.
 Kullanım: python3 piyasa_olustur.py   ->  site/index.html üretir (GitHub Actions bunu çalıştırır).
 Tek dosya, ek kurulum gerekmez (sadece Python).
 """
-import sys, os, re, json, html, difflib, datetime, urllib.request, urllib.error
+import sys, os, re, json, html, math, difflib, datetime, urllib.request, urllib.error
 from html.parser import HTMLParser
 
 URL = 'https://www.federalreserve.gov/newsevents/pressreleases/monetary{d}a.htm'
 MEETINGS = ['20250129', '20250319', '20250507', '20250618', '20250730', '20250917', '20251029', '20251210', '20260128', '20260318', '20260429', '20260617', '20260729', '20260916', '20261028', '20261209', '20270127', '20270317', '20270428', '20270609', '20270728', '20270915', '20271117', '20280126']
 AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 TR_TITLE = {'raise': 'Artırım', 'maintain': 'Sabit', 'lower': 'İndirim'}
-NO_SPACE_BEFORE = {'’', ';', ',', '!', '%', ')', ':', '.', '?', '”'}
+NO_SPACE_BEFORE = {'”', ':', ')', '!', ',', '’', '?', ';', '%', '.'}
 TOKEN = re.compile("\\n\\s*\\n|\\d+(?:-\\d+)?/\\d+|\\w+(?:[-'’.,]\\w+)*|[^\\w\\s]")
 _cache = {}
 
@@ -226,10 +226,10 @@ SABLON = r'''<!doctype html>
 <html lang="tr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Piyasa Pusulası: altın ve Nasdaq için gösterge özeti</title>
-<meta name="description" content="Gördüğün göstergeleri seç, altın ve Nasdaq için basit bir pozitif/negatif gösterge özeti çıksın. Tahmin değildir, yatırım tavsiyesi değildir.">
+<title>Piyasa Pusulası: son Fed kararı ve dot plot</title>
+<meta name="description" content="Fed'in son faiz kararı, oy dağılımı, metindeki değişiklikler ve dot plot (faiz beklentileri) otomatik güncellenir. Tahmin değildir, yatırım tavsiyesi değildir.">
 <meta property="og:title" content="Piyasa Pusulası">
-<meta property="og:description" content="Gördüğün göstergeleri seç, altın ve Nasdaq için gösterge özeti anında çıksın.">
+<meta property="og:description" content="Fed'in son kararı ve dot plot, Fed'in sitesinden otomatik gelir.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E">
 <style>
 :root{color-scheme:dark;--bg:#121212;--panel:rgba(28,28,28,.80);--line:#333;--fg:#f2f2f2;--mut:#a0a0a0;
@@ -288,7 +288,9 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
 .bar button{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:.45rem .5rem;font-size:.9rem;display:flex;justify-content:space-between;align-items:center;gap:.4rem}
 .bar b.pos{color:var(--pos)}.bar b.neg{color:var(--neg)}.bar b.neu,.bar b.yok{color:var(--neu)}
 @media(max-width:900px){.cols{grid-template-columns:1fr}.res{position:static}.bar{display:flex}h1{font-size:1.55rem}}
-.fed{margin:0 0 1rem}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.fed,.dp{margin:0 0 1rem}
 .fh{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap}
 .fh h2{margin:0;font-size:1.15rem}.fh small{color:var(--mut);font-weight:400;font-size:.8rem;margin-left:.4rem}
 .sig{padding:.2rem .8rem;border-radius:99px;font-weight:700;font-size:.9rem;border:1.5px solid var(--neu);color:var(--neu)}
@@ -298,7 +300,7 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
 .fgrid .k{font-size:.75rem;color:var(--mut)}.fgrid .v{font-size:1.25rem;font-weight:600}
 .fgrid .v small{font-size:.72rem;color:var(--mut);font-weight:400}.fgrid .s{font-size:.78rem;color:var(--mut)}
 .read{margin:.4rem 0;font-size:.92rem}
-.fed h3{margin:.9rem 0 .3rem;font-size:.9rem;color:var(--mut);font-weight:600}
+.fed h3,.dp h3{margin:.9rem 0 .3rem;font-size:.9rem;color:var(--mut);font-weight:600}
 .chg,.news{list-style:none;margin:0;padding:0}
 .chg li{padding:.4rem 0;border-top:1px solid var(--line);font-size:.9rem}
 .fed ins{background:#1f5a33;color:#e4ffed;text-decoration:none;border-radius:3px;padding:0 3px}
@@ -309,177 +311,30 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
 .act{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin:.8rem 0 0}.act a{color:#62b8ea}
 .full{font-size:.88rem;line-height:1.6}.full p{margin:.4rem 0}
 .stamp{margin:.8rem 0 0;font-size:.78rem;color:var(--mut)}
-@media(max-width:900px){.fgrid{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.dpg{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:1rem;align-items:start;margin-top:.6rem}
+.dpg svg{width:100%;height:auto;display:block}
+.dpt{width:100%;border-collapse:collapse;font-size:.86rem}
+.dpt th,.dpt td{border-bottom:1px solid var(--line);padding:.32rem .35rem;text-align:right;font-weight:400}
+.dpt th{color:var(--mut);font-size:.76rem}.dpt th:first-child,.dpt td:first-child{text-align:left;font-weight:600}
+.hk{color:var(--neg)}.dv{color:var(--pos)}.nt{color:var(--mut)}
+.dpr{margin:.6rem 0 0;padding-left:1.1rem;font-size:.86rem}.dpr li{margin:.2rem 0}
+.dpn{font-size:.78rem;color:var(--mut);margin:.5rem 0 0}
+@media(max-width:900px){.fgrid{grid-template-columns:1fr}.dpg{grid-template-columns:1fr}.dpg>div:first-child{overflow-x:auto}.dpg svg{min-width:600px}}
 </style>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div class="page">
  <header>
   <h1>Piyasa Pusulası</h1>
-  <p class="lead">Fed'in son kararı otomatik gelir. Gördüğün göstergeleri seç, altın ve Nasdaq için kısa bir gösterge özeti anında çıksın.</p>
-  <!--FED_OZET-->
-  <p class="warn"><b>Bu bir tahmin değil.</b> Sayfa canlı fiyat çekmez, senin seçtiklerini genel makro ilişkilere dayanan basit ve öznel kurallarla özetler. Yatırım tavsiyesi değildir; gerçek piyasalar bu ilişkilere uymayabilir.</p>
-  <div class="presets"><span>Örnek senaryolar:</span>
-   <button class="chip" data-p="sahin">Şahin Fed</button><button class="chip" data-p="guvercin">Güvercin Fed</button>
-   <button class="chip" data-p="riskoff">Korku günü</button><button class="chip" data-p="riskon">Risk iştahı</button>
-   <button class="chip" data-p="sifirla">Sıfırla</button></div>
+  <p class="lead">Fed'in son kararı ve dot plot (faiz beklentileri) Fed'in sitesinden otomatik gelir.</p>
  </header>
- <div class="cols">
-  <section class="panel" id="qs" aria-label="Göstergeler"></section>
-  <aside class="res" id="res" aria-live="polite"></aside>
- </div>
- <details class="panel"><summary>Nasıl hesaplanıyor? (kuralları gör)</summary>
-  <p style="color:var(--mut);font-size:.88rem">Her cevabın altın ve Nasdaq için bir puanı var (+ destekler, − baskılar). Puanlar toplanıp o varlık için olası en yüksek puana bölünür. +0,35 ve üstü pozitif, −0,35 ve altı negatif, arası nötr sayılır. Ağırlıklar basit ve öznel tercihlerdir, kesin bilgi değildir.</p>
-  <div style="overflow:auto"><table id="rules"></table></div></details>
- <footer>Bilgilendirme ve eğitim amaçlıdır. Yatırım tavsiyesi değildir. Kararlarını kendi araştırmanla ver. Sayfa hiçbir kişisel veri toplamaz; seçimlerin sadece tarayıcında ve paylaştığın bağlantıda durur.</footer>
+ <!--FED_OZET-->
+ <!--DOT_PLOT-->
+ <p class="warn"><b>Bu bir tahmin değil.</b> Sayfa Fed'in yayınladığı metin ve verileri özetler, kural tabanlı basit okumalar ekler. Yatırım tavsiyesi değildir; gerçek piyasalar bu okumalara uymayabilir.</p>
+ <footer>Bilgilendirme ve eğitim amaçlıdır. Kararlarını kendi araştırmanla ver. Sayfa hiçbir kişisel veri toplamaz.</footer>
 </div>
-<div class="bar" id="bar"><button data-go="altin">Altın <b id="b-altin" class="yok">...</b></button><button data-go="nasdaq">Nasdaq <b id="b-nasdaq" class="yok">...</b></button></div>
 <script>
 (function(){
- var F=[
-  {id:"reel",g:"Makro",ad:"ABD reel faizleri",ip:"10 yıllık enflasyona endeksli tahvil faizi (TIPS). Faiz getirisi olmayan altın ve uzun vadeli büyüme hisseleri için en önemli göstergelerden biri.",
-   link:["FRED'de reel faiz grafiği","https://fred.stlouisfed.org/series/DFII10"],
-   o:[["yuk","Yükseliyor"],["yat","Yatay"],["dus","Düşüyor"]],
-   e:{altin:{yuk:-2,yat:0,dus:2},nasdaq:{yuk:-1.5,yat:0,dus:1.5}},
-   k:{yuk:"reel faizlerin yükselmesi",yat:"yatay reel faizler",dus:"reel faizlerin düşmesi"},
-   n:{altin:{yuk:"Reel faiz yükseldikçe getirisi olmayan altın tutmanın maliyeti artar.",yat:"Reel faizler yatay, altın için net bir destek ya da baskı yok.",dus:"Reel faiz düştükçe altın tutmanın fırsat maliyeti azalır."},
-      nasdaq:{yuk:"Yüksek reel faiz uzak gelecek kazançlarını değersizleştirir, büyüme hisselerini baskılar.",yat:"Reel faizler yatay, değerlemeye net bir etkisi yok.",dus:"Düşen reel faiz büyüme hisselerinin değerlemesini destekler."}}},
-  {id:"dolar",g:"Makro",ad:"Dolar endeksi (DXY)",ip:"Doların diğer büyük para birimlerine karşı değeri. Altın dolarla fiyatlandığı için güçlü dolar çoğu zaman altını baskılar.",
-   link:["DXY grafiği (TradingView)","https://www.tradingview.com/symbols/TVC-DXY/"],
-   o:[["guc","Güçleniyor"],["yat","Yatay"],["zay","Zayıflıyor"]],
-   e:{altin:{guc:-1.5,yat:0,zay:1.5},nasdaq:{guc:-.5,yat:0,zay:.5}},
-   k:{guc:"doların güçlenmesi",yat:"yatay dolar",zay:"doların zayıflaması"},
-   n:{altin:{guc:"Güçlü dolar, altını diğer para birimleriyle alanlar için pahalılaştırır ve talebi kısar.",yat:"Dolar yatay, altına net bir etkisi yok.",zay:"Zayıflayan dolar altını diğer para birimleriyle alanlar için ucuzlatır."},
-      nasdaq:{guc:"Güçlü dolar yurtdışı gelirleri yüksek teknoloji şirketlerinin dolar kazancını azaltabilir.",yat:"Dolar yatay, etkisi sınırlı.",zay:"Zayıf dolar yurtdışı gelirlerinin dolar karşılığını artırır."}}},
-  {id:"fed",g:"Makro",ad:"Fed faiz beklentisi",ip:"Piyasanın sonraki toplantılarda faiz indirimi beklentisi nasıl değişiyor? CME FedWatch'a bakabilirsin.",
-   link:["CME FedWatch","https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html"],
-   o:[["cok","Daha çok indirim"],["yat","Değişmedi"],["az","Daha az indirim"]],
-   e:{altin:{cok:1.5,yat:0,az:-1.5},nasdaq:{cok:1.5,yat:0,az:-1.5}},
-   k:{cok:"artan faiz indirimi beklentisi",yat:"değişmeyen Fed beklentisi",az:"azalan faiz indirimi beklentisi"},
-   n:{altin:{cok:"Beklenen indirimler reel faizi ve doları aşağı çekme eğilimindedir, altına destek olur.",yat:"Fed beklentisi değişmedi.",az:"Daha az indirim beklentisi (şahin Fed) altın için baskıdır."},
-      nasdaq:{cok:"Daha gevşek para politikası beklentisi riskli varlıkları ve büyüme hisselerini destekler.",yat:"Fed beklentisi değişmedi.",az:"Faizlerin uzun süre yüksek kalma beklentisi büyüme hisselerine baskı yapar."}}},
-  {id:"lik",g:"Makro",ad:"Net likidite",ip:"Piyasaya giren net paranın kabaca göstergesi: Fed bilançosundan hazine hesabı ve ters repo çıkarılır. Artarsa sistemde daha çok para vardır.",
-   o:[["art","Artıyor"],["yat","Yatay"],["aza","Azalıyor"]],
-   e:{altin:{art:1,yat:0,aza:-1},nasdaq:{art:1.5,yat:0,aza:-1.5}},
-   k:{art:"artan net likidite",yat:"yatay likidite",aza:"azalan net likidite"},
-   n:{altin:{art:"Artan likidite genellikle bütün varlıklar için destekleyicidir, altın da payını alabilir.",yat:"Likidite yatay.",aza:"Daralan likidite altın dahil birçok varlığa baskı yapabilir."},
-      nasdaq:{art:"Artan net likidite risk iştahını ve teknoloji hisselerini destekleme eğilimindedir.",yat:"Likidite yatay.",aza:"Daralan likidite riskli varlıklara, özellikle büyüme hisselerine baskı yapabilir."}}},
-  {id:"enf",g:"Makro",ad:"Son enflasyon verisi (CPI / PCE)",ip:"Açıklanan enflasyon beklentiye göre nasıl çıktı?",
-   o:[["yuk","Beklentinin üstünde"],["bek","Beklentide"],["dus","Beklentinin altında"]],
-   e:{altin:{yuk:0,bek:0,dus:0},nasdaq:{yuk:-1,bek:0,dus:1}},
-   k:{yuk:"beklentiden yüksek enflasyon",bek:"beklentiye uygun enflasyon",dus:"beklentiden düşük enflasyon"},
-   n:{altin:{yuk:"Etkisi net değil: enflasyon korunma talebini artırabilir ama Fed'i şahinleştirip reel faizi de yükseltebilir.",bek:"Beklentiye uygun veri, etkisi nötr.",dus:"Etkisi net değil: düşük enflasyon faiz indirimini destekler ama korunma talebini azaltabilir."},
-      nasdaq:{yuk:"Beklentiden yüksek enflasyon faiz indirimi umudunu azaltır, büyüme hisselerine baskı yapar.",bek:"Beklentiye uygun veri, etkisi nötr.",dus:"Beklentiden düşük enflasyon faiz indirimi umudunu güçlendirir."}}},
-  {id:"vix",g:"Risk ve haber",ad:"Korku endeksi (VIX)",ip:"Hisse piyasasındaki beklenen oynaklık. Yükselen VIX korkunun arttığını gösterir.",
-   link:["FRED'de VIX","https://fred.stlouisfed.org/series/VIXCLS"],
-   o:[["yuk","Yüksek / yükseliyor"],["yat","Normal"],["dus","Düşük / düşüyor"]],
-   e:{altin:{yuk:.5,yat:0,dus:0},nasdaq:{yuk:-2,yat:0,dus:1}},
-   k:{yuk:"yükselen korku endeksi",yat:"normal oynaklık",dus:"düşük oynaklık"},
-   n:{altin:{yuk:"Korku arttığında bir kısım yatırımcı güvenli limana yönelir; ama sert satışlarda altın da satılabilir.",yat:"Normal oynaklık.",dus:"Düşük korku altın için ne destek ne baskı."},
-      nasdaq:{yuk:"Artan korku genelde hisse satışıyla birlikte gelir; Nasdaq oynaklığı özellikle yüksektir.",yat:"Normal oynaklık.",dus:"Düşük oynaklık risk iştahının sağlıklı olduğunu gösterir."}}},
-  {id:"jeo",g:"Risk ve haber",ad:"Jeopolitik gerilim",ip:"Savaş, yaptırım ya da ticaret gerilimi gibi haberler artıyor mu?",
-   o:[["art","Artıyor"],["yat","Değişmedi"],["aza","Azalıyor"]],
-   e:{altin:{art:1,yat:0,aza:-.5},nasdaq:{art:-.5,yat:0,aza:.3}},
-   k:{art:"artan jeopolitik gerilim",yat:"değişmeyen jeopolitik tablo",aza:"azalan jeopolitik gerilim"},
-   n:{altin:{art:"Gerilim arttığında altına güvenli liman talebi gelebilir.",yat:"Jeopolitik tablo değişmedi.",aza:"Gerilim azalınca güvenli liman talebi zayıflayabilir."},
-      nasdaq:{art:"Gerilim risk iştahını düşürüp hisselere baskı yapabilir.",yat:"Jeopolitik tablo değişmedi.",aza:"Gerilimin azalması risk iştahını destekleyebilir."}}},
-  {id:"kaz",g:"Risk ve haber",ad:"Teknoloji kazançları ve yapay zeka yatırımları",ip:"Büyük teknoloji şirketlerinin son bilançoları ve yatırım beklentileri. Sadece Nasdaq için hesaplanır.",
-   o:[["gu","Beklentiyi aşıyor"],["yat","Karışık"],["zay","Hayal kırıklığı"]],
-   e:{nasdaq:{gu:1.5,yat:0,zay:-1.5}},
-   k:{gu:"güçlü teknoloji kazançları",yat:"karışık kazançlar",zay:"zayıf teknoloji kazançları"},
-   n:{nasdaq:{gu:"Güçlü kazançlar ve yatırım beklentileri endeksin ağırlıklı hisselerini destekler.",yat:"Karışık kazançlar net bir yön vermiyor.",zay:"Büyük teknoloji hisselerinde hayal kırıklığı endeksi aşağı çeker."}}},
-  {id:"tra",g:"Fiyat",ad:"Altın fiyat trendi",ip:"Fiyat 50 günlük ortalamasının üstünde mi? Momentum kısa vadede çoğu zaman devam eder, ama garanti değildir. Sadece altın için hesaplanır.",
-   o:[["ust","Üstünde / yükseliyor"],["yat","Yatay"],["alt","Altında / düşüyor"]],
-   e:{altin:{ust:1,yat:0,alt:-1}},
-   k:{ust:"yükselen altın trendi",yat:"yatay altın fiyatı",alt:"düşen altın trendi"},
-   n:{altin:{ust:"Yükseliş trendi momentumu destekler.",yat:"Fiyat yatay, momentum yok.",alt:"Düşüş trendi momentumu aleyhe çevirir."}}},
-  {id:"trn",g:"Fiyat",ad:"Nasdaq fiyat trendi",ip:"Endeks 50 günlük ortalamasının üstünde mi? Sadece Nasdaq için hesaplanır.",
-   o:[["ust","Üstünde / yükseliyor"],["yat","Yatay"],["alt","Altında / düşüyor"]],
-   e:{nasdaq:{ust:1,yat:0,alt:-1}},
-   k:{ust:"yükselen Nasdaq trendi",yat:"yatay Nasdaq",alt:"düşen Nasdaq trendi"},
-   n:{nasdaq:{ust:"Yükseliş trendi momentumu destekler.",yat:"Endeks yatay, momentum yok.",alt:"Düşüş trendi momentumu aleyhe çevirir."}}}
- ];
- var AD={altin:"Altın",nasdaq:"Nasdaq"}, st={}, els={};
- var PRE={sahin:{reel:"yuk",dolar:"guc",fed:"az",lik:"aza",enf:"yuk"},guvercin:{reel:"dus",dolar:"zay",fed:"cok",lik:"art",enf:"dus"},
-          riskoff:{vix:"yuk",jeo:"art",trn:"alt",dolar:"guc"},riskon:{vix:"dus",jeo:"aza",kaz:"gu",trn:"ust",lik:"art"},sifirla:{}};
-
- function cmp(a){var items=[],score=0,max=0,n=0;
-  F.forEach(function(f){var e=f.e[a],o=st[f.id]; if(!e||!o) return;
-   var v=e[o]||0,m=0,k; for(k in e) m=Math.max(m,Math.abs(e[k]));
-   items.push({f:f,v:v,kisa:f.k[o],neden:(f.n[a]&&f.n[a][o])||""}); score+=v; max+=m; n++;});
-  return {items:items,score:score,max:max,n:n,norm:max>0?score/max:0};}
- function verdict(r){if(r.n<3||r.max===0) return {k:"yok",t:"Daha fazla cevap ver"};
-  var x=r.norm, g=r.n>=5;       /* "güçlü" demek için en az 5 gösterge cevaplanmış olmalı */
-  if(x>=.7&&g) return {k:"pos",t:"Güçlü pozitif"}; if(x>=.35) return {k:"pos",t:"Pozitif"};
-  if(x<=-.7&&g) return {k:"neg",t:"Güçlü negatif"}; if(x<=-.35) return {k:"neg",t:"Negatif"}; return {k:"neu",t:"Nötr / karışık"};}
- function ozet(a,r,v){if(v.k==="yok") return "Özet için en az 3 göstergeyi cevapla.";
-  var pos=r.items.filter(function(i){return i.v>0}).sort(function(x,y){return y.v-x.v}),
-      neg=r.items.filter(function(i){return i.v<0}).sort(function(x,y){return x.v-y.v});
-  function js(l){return l.map(function(i){return i.kisa}).join(" ve ")}
-  if(v.k==="pos") return AD[a]+" için eğilim pozitif: "+js(pos.slice(0,2))+" destekliyor"+(neg.length?". En güçlü ters sinyal: "+neg[0].kisa+".":".");
-  if(v.k==="neg") return AD[a]+" için eğilim negatif: "+js(neg.slice(0,2))+" baskılıyor"+(pos.length?". En güçlü destek: "+pos[0].kisa+".":".");
-  return "Sinyaller karışık"+(pos.length?": "+pos[0].kisa+" lehine":"")+(neg.length?", "+neg[0].kisa+" aleyhine.":".");}
-
- /* soruları kur */
- var qs=document.getElementById("qs"), lastG="";
- F.forEach(function(f,fi){
-  if(f.g!==lastG){var h=document.createElement("p"); h.className="grp"; h.textContent=f.g.toUpperCase(); h.style.marginTop=lastG?"1rem":"0"; qs.appendChild(h); lastG=f.g;}
-  var q=document.createElement("div"); q.className="q";
-  var hid="h-"+f.id, lid="l-"+f.id;
-  q.innerHTML='<div class="qh"><span class="qn" id="'+lid+'">'+f.ad+'</span><button class="qi" aria-label="Bu gösterge nedir?" aria-expanded="false" aria-controls="'+hid+'">?</button></div>'+
-   '<div class="hint" id="'+hid+'">'+f.ip+(f.link?' <a href="'+f.link[1]+'" target="_blank" rel="noopener">'+f.link[0]+'</a>':"")+'</div>'+
-   '<div class="opts" role="radiogroup" aria-labelledby="'+lid+'"></div>';
-  var box=q.querySelector(".opts"); els[f.id]={};
-  f.o.forEach(function(op){var b=document.createElement("button"); b.className="opt"; b.type="button"; b.setAttribute("role","radio"); b.setAttribute("aria-checked","false"); b.textContent=op[1];
-   b.addEventListener("click",function(){st[f.id]=(st[f.id]===op[0])?undefined:op[0]; sync(); update();}); box.appendChild(b); els[f.id][op[0]]=b;});
-  var qi=q.querySelector(".qi"), hint=q.querySelector(".hint");
-  qi.addEventListener("click",function(){var o=hint.classList.toggle("open"); qi.setAttribute("aria-expanded",o?"true":"false");});
-  qs.appendChild(q);});
- function sync(){F.forEach(function(f){f.o.forEach(function(op){els[f.id][op[0]].setAttribute("aria-checked",st[f.id]===op[0]?"true":"false");});});}
-
- /* sonuç kartları */
- var res=document.getElementById("res"), C={};
- ["altin","nasdaq"].forEach(function(a){var c=document.createElement("div"); c.className="panel card"; c.id="c-"+a;
-  c.innerHTML='<div class="ch"><h2>'+AD[a]+'</h2><span class="vd">...</span></div><div class="meter"><i></i></div><div class="mlab"><span>Negatif</span><span>Nötr</span><span>Pozitif</span></div><p class="ozet"></p><div class="meta"></div><ul class="why"></ul>';
-  res.appendChild(c); C[a]={vd:c.querySelector(".vd"),mk:c.querySelector(".meter i"),oz:c.querySelector(".ozet"),meta:c.querySelector(".meta"),why:c.querySelector(".why")};});
- var tools=document.createElement("div"); tools.className="tools"; tools.innerHTML='<button class="share" id="sh">Seçimlerimi paylaş (bağlantıyı kopyala)</button>'; res.appendChild(tools);
- document.getElementById("sh").addEventListener("click",function(){var u=location.href, b=this;
-  function ok(){b.textContent="Bağlantı kopyalandı"; setTimeout(function(){b.textContent="Seçimlerimi paylaş (bağlantıyı kopyala)";},1800);}
-  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(ok,function(){window.prompt("Bağlantıyı kopyala:",u);});} else window.prompt("Bağlantıyı kopyala:",u);});
-
- function update(){
-  ["altin","nasdaq"].forEach(function(a){var r=cmp(a), v=verdict(r), c=C[a];
-   c.vd.textContent=v.t; c.vd.className="vd"+(v.k==="pos"?" pos":v.k==="neg"?" neg":"");
-   c.mk.style.left=(v.k==="yok"?50:(r.norm+1)/2*100)+"%"; c.oz.textContent=ozet(a,r,v);
-   var total=F.filter(function(f){return f.e[a]}).length, nz=r.items.filter(function(i){return i.v!==0}), uyum="";
-   if(v.k!=="yok"&&r.score!==0){var ag=nz.filter(function(i){return (i.v>0)===(r.score>0)}).length; uyum="Sinyallerin %"+Math.round(ag/nz.length*100)+"'i aynı yönde";}
-   else if(v.k!=="yok") uyum="Sinyaller dengede";
-   c.meta.innerHTML='<span>Cevaplanan: '+r.n+'/'+total+'</span>'+(uyum?'<span>'+uyum+'</span>':'')+(v.k!=="yok"&&r.n<5?'<span style="color:#f5a524;border-color:rgba(245,165,36,.5)">Az gösterge: düşük güven</span>':'');
-   var sorted=r.items.slice().sort(function(x,y){return Math.abs(y.v)-Math.abs(x.v)});
-   c.why.innerHTML=sorted.map(function(i){var cl=i.v>0?"up":i.v<0?"dn":"zz", ic=i.v>0?"▲":i.v<0?"▼":"●";
-    return '<li><b class="'+cl+'">'+ic+'</b><span>'+i.f.ad+'<small>'+i.neden+'</small></span></li>';}).join("");
-   var bb=document.getElementById("b-"+a); bb.textContent=v.k==="yok"?"...":v.t; bb.className=v.k;});
-  /* bağlantıya yaz */
-  var s=F.map(function(f){var i=-1; f.o.forEach(function(op,ix){if(st[f.id]===op[0]) i=ix;}); return i<0?"-":i;}).join("");
-  try{history.replaceState(null,"",s.replace(/-/g,"")===""?location.pathname+location.search:"#s="+s);}catch(e){}
- }
- function fromHash(){var m=/#s=([-0-9]+)/.exec(location.hash); if(!m) return; var s=m[1];
-  F.forEach(function(f,i){var c=s.charAt(i); if(c&&c!=="-"&&f.o[+c]) st[f.id]=f.o[+c][0];});}
- document.querySelectorAll("[data-p]").forEach(function(b){b.addEventListener("click",function(){var p=PRE[b.getAttribute("data-p")]; st={}; for(var k in p) st[k]=p[k]; sync(); update();});});
- document.querySelectorAll("[data-go]").forEach(function(b){b.addEventListener("click",function(){document.getElementById("c-"+b.getAttribute("data-go")).scrollIntoView({behavior:"smooth",block:"start"});});});
-
- /* kurallar tablosu */
- var T='<tr><th>Gösterge</th><th>Seçenek</th><th>Altın</th><th>Nasdaq</th></tr>';
- F.forEach(function(f){f.o.forEach(function(op,i){var a=f.e.altin?f.e.altin[op[0]]:null, n=f.e.nasdaq?f.e.nasdaq[op[0]]:null;
-  function fm(x){return x==null?"—":(x>0?"+":"")+String(x).replace(".",",");}
-  T+='<tr>'+(i===0?'<td rowspan="3">'+f.ad+'</td>':'')+'<td>'+op[1]+'</td><td>'+fm(a)+'</td><td>'+fm(n)+'</td></tr>';});});
- document.getElementById("rules").innerHTML=T;
- window.piyasaSet=function(id,opt){st[id]=opt;sync();update();};
- document.querySelectorAll("[data-fedset]").forEach(function(b){b.addEventListener("click",function(){window.piyasaSet("fed",b.getAttribute("data-fedset"));
-  var c=document.getElementById("c-altin"); if(c) c.scrollIntoView({behavior:"smooth",block:"start"});});});
  var gen=document.getElementById("gen"); if(gen){var gd=new Date(gen.getAttribute("datetime")); if(!isNaN(gd)) gen.textContent=gd.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});}
- fromHash(); sync(); update();
-
  /* ARKA PLAN: akan çizgiler (süs). Sistem "hareketi azalt" diyorsa tek kare çizilir. */
  var cv=document.getElementById("bg"), ctx=cv.getContext("2d"), S=.75, W=0, H=0, parts=[], last=0, still=matchMedia("(prefers-reduced-motion: reduce)").matches;
  function mix(t){var g=[34,171,148],r=[247,82,95];return Math.round(g[0]+(r[0]-g[0])*t)+","+Math.round(g[1]+(r[1]-g[1])*t)+","+Math.round(g[2]+(r[2]-g[2])*t);}
@@ -496,6 +351,7 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
  rs(); addEventListener("resize",function(){rs();if(still) warm();});
  function warm(){ctx.clearRect(0,0,W,H);for(var i=0;i<150;i++) draw(i*33,.033);}
  if(still) warm(); else requestAnimationFrame(loop);
+
 })();
 </script>
 </html>
@@ -503,7 +359,10 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
 
 FOMC_SITE = "https://ygtclh.github.io/fomc/"      # ayrıntılı karşılaştırma sayfanın adresi (boş bırakırsan bağlantı çıkmaz)
 RSS_URL = "https://www.federalreserve.gov/feeds/press_monetary.xml"
+SEP_URL = "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl{d}.htm"
 KISA = {"raise": "artırım", "maintain": "sabit", "lower": "indirim"}          # küçük harfli karşılıklar
+AY_TR = {"January": "Ocak", "March": "Mart", "April": "Nisan", "June": "Haziran", "July": "Temmuz",
+         "September": "Eylül", "October": "Ekim", "December": "Aralık"}
 E = html.escape
 
 
@@ -574,14 +433,14 @@ def fed_sinyal(fn):
     elif d:
         comps.append(("Karşı oy var, yönü okunamadı", 0))
     if score >= 2:
-        return score, "Şahin eğilimli", "neg", comps, "az"
+        return score, "Şahin eğilimli", "neg", comps
     if score <= -2:
-        return score, "Güvercin eğilimli", "pos", comps, "cok"
-    return score, "Karışık / nötr", "neu", comps, "yat"
+        return score, "Güvercin eğilimli", "pos", comps
+    return score, "Karışık / nötr", "neu", comps
 
 
 def rss_duyurular(n=5):
-    import email.utils, urllib.request, xml.etree.ElementTree as ET
+    import email.utils, xml.etree.ElementTree as ET
     try:
         req = urllib.request.Request(RSS_URL, headers={"User-Agent": "Mozilla/5.0"})
         root = ET.fromstring(urllib.request.urlopen(req, timeout=30).read())
@@ -604,9 +463,279 @@ def rss_duyurular(n=5):
     return out
 
 
+# ---------------------------------------------------------------------------------------------
+# DOT PLOT: Fed'in "Summary of Economic Projections" erişilebilir sayfasından (fomcprojtablYYYYMMDD.htm)
+# ---------------------------------------------------------------------------------------------
+class TableGrabber(HTMLParser):
+    """Sayfadaki tabloları, hemen öncesindeki başlıkla birlikte toplar."""
+    def __init__(self):
+        super().__init__()
+        self.tables, self.cur, self.row, self.cell = [], None, None, None
+        self.heading, self.in_h, self.hbuf = "", False, []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            self.in_h, self.hbuf = True, []
+        elif tag == "table":
+            self.cur = {"heading": self.heading, "rows": []}
+        elif tag == "tr" and self.cur is not None:
+            self.row = []
+        elif tag in ("td", "th") and self.row is not None:
+            self.cell = []
+        elif tag == "br" and self.cell is not None:
+            self.cell.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            self.in_h = False
+            self.heading = " ".join("".join(self.hbuf).split())
+        elif tag in ("td", "th") and self.cell is not None and self.row is not None:
+            self.row.append(" ".join("".join(self.cell).split()))
+            self.cell = None
+        elif tag == "tr" and self.row is not None and self.cur is not None:
+            self.cur["rows"].append(self.row)
+            self.row = None
+        elif tag == "table" and self.cur is not None:
+            self.tables.append(self.cur)
+            self.cur = None
+
+    def handle_data(self, data):
+        if self.in_h:
+            self.hbuf.append(data)
+        if self.cell is not None:
+            self.cell.append(data)
+
+
+def num(x):
+    try:
+        return float(x.strip().replace("–", "-"))
+    except Exception:
+        return None
+
+
+def sep_parse(page):
+    g = TableGrabber()
+    g.feed(page)
+    t1 = next((t for t in g.tables if t["heading"].startswith("Table 1.")), None)
+    f2 = next((t for t in g.tables if t["heading"].startswith("Figure 2.")), None)
+    if not t1 or not f2:
+        raise ValueError("SEP tabloları bulunamadı (Fed sayfa düzeni değişmiş olabilir)")
+    rows = t1["rows"]
+    med, prev, prev_label = None, None, ""
+    for i, r in enumerate(rows):
+        if r and r[0].startswith("Federal funds rate"):
+            med = [num(c) for c in r[1:6]]
+            if i + 1 < len(rows) and rows[i + 1] and rows[i + 1][0].endswith("projection"):
+                prev = [num(c) for c in rows[i + 1][1:6]]
+                prev_label = rows[i + 1][0].replace(" projection", "").strip()
+            break
+    if med is None:
+        raise ValueError("Tablo 1'de Federal funds rate satırı yok")
+    hdr = f2["rows"][0]
+    labels = [c for c in hdr[1:] if c]
+    levels = []
+    for r in f2["rows"][1:]:
+        rate = num(r[0]) if r else None
+        if rate is None:
+            continue
+        counts = [int(c) if c.strip().isdigit() else 0 for c in r[1:1 + len(labels)]]
+        counts += [0] * (len(labels) - len(counts))
+        levels.append((rate, counts))
+    if not labels or not any(any(c) for _, c in levels):
+        raise ValueError("Dot plot tablosu boş")
+    return {"labels": labels, "levels": levels, "median": med, "prev": prev, "prev_label": prev_label}
+
+
+def fetch_sep(date):
+    req = urllib.request.Request(SEP_URL.format(d=date), headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        page = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise FileNotFoundError(date)
+        raise
+    return sep_parse(page)
+
+
+def sep_for(new_d):
+    """Son statement tarihinden geriye doğru ilk yayınlanmış SEP'i bulur (SEP olmayan toplantılar 404 verir)."""
+    cands = [d for d in MEETINGS if d <= new_d][::-1][:5]
+    for d in cands:
+        try:
+            return d, fetch_sep(d)
+        except FileNotFoundError:
+            continue
+        except Exception as e:                            # sayfa var ama okunamadı: eski bir SEP'i yeni diye gösterme
+            print("Uyarı: dot plot okunamadı:", d, e)
+            return None
+    return None
+
+
+def dot_median(levels, k):
+    vals = []
+    for rate, c in levels:
+        vals += [rate] * c[k]
+    vals.sort()
+    n = len(vals)
+    if n == 0:
+        return None, 0, None, None
+    m = vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2
+    return m, n, vals[0], vals[-1]
+
+
+def fr(x, d=1):
+    return ("%.*f" % (d, x)).replace(".", ",")
+
+
+def fr3(x):
+    """1/8'lik ızgaradaki değerler 3 hane (4,125), aradaki ortalamalar 2 hane (3,19) gösterilir."""
+    if abs(x * 8 - round(x * 8)) > 1e-6:
+        return ("%.2f" % x).replace(".", ",")
+    s = "%.3f" % x
+    s = s[:-1] if s.endswith("0") else s
+    return s.replace(".", ",")
+
+
+def frac(t):
+    if "-" in t and "/" in t:
+        w, f = t.split("-")
+        a, b = f.split("/")
+        return int(w) + int(a) / int(b)
+    if "/" in t:
+        a, b = t.split("/")
+        return int(a) / int(b)
+    return float(t)
+
+
+def range_mid(rng):
+    """'4 to 4-1/4 percent' -> 4.125"""
+    m = re.search(r"([0-9]+(?:-[0-9]+/[0-9]+|/[0-9]+)?) to ([0-9]+(?:-[0-9]+/[0-9]+|/[0-9]+)?)", rng or "")
+    return (frac(m.group(1)) + frac(m.group(2))) / 2 if m else None
+
+
+def lab_tr(s):
+    return "Uzun vade" if s == "Longer run" else s
+
+
+def dot_svg(sep, cur_mid):
+    labels, levels, prev = sep["labels"], sep["levels"], sep["prev"] or []
+    nc = len(labels)
+    used = [r for r, c in levels if any(c)]
+    vals = used + ([cur_mid] if cur_mid else []) + [x for x in prev if x]
+    lo, hi = min(vals) - 0.2, max(vals) + 0.2
+    W, H, L, R, T, B = 680, 390, 50, 14, 38, 56
+    pw, ph = W - L - R, H - T - B
+    yy = lambda v: T + (hi - v) / (hi - lo) * ph
+    colw = pw / nc
+    cx = lambda k: L + colw * (k + .5)
+    s = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="Dot plot: Fed katılımcılarının yıl sonu faiz tahminleri">']
+    g = math.ceil(lo / .25 - 1e-9) * .25
+    while g <= hi + 1e-9:                                           # her çeyrek puanda yatay çizgi
+        y = yy(g)
+        s.append(f'<line x1="{L}" y1="{y:.1f}" x2="{W - R}" y2="{y:.1f}" stroke="#3a3a3a" stroke-width="1"/>'
+                 f'<text x="{L - 8}" y="{y + 4:.1f}" text-anchor="end" font-size="11" fill="#8fa0b0">{fr(g, 2)}</text>')
+        g += .25
+    if cur_mid:                                                      # şu anki politika faizi
+        y = yy(cur_mid)
+        s.append(f'<line x1="{L}" y1="{y:.1f}" x2="{W - R}" y2="{y:.1f}" stroke="#9aa7b4" stroke-width="1.4" stroke-dasharray="5 4"/>'
+                 f'<text x="{W - R}" y="{y - 5:.1f}" text-anchor="end" font-size="11" fill="#9aa7b4">Şu anki faiz (orta nokta {fr3(cur_mid)})</text>')
+    for k in range(nc):
+        for rate, c in levels:
+            n = c[k]
+            if not n:
+                continue
+            sp = min(14.0, (colw - 30) / max(n, 1))
+            rad = 5.0 if n <= 9 else 4.2
+            for i in range(n):
+                s.append(f'<circle cx="{cx(k) + (i - (n - 1) / 2) * sp:.1f}" cy="{yy(rate):.1f}" r="{rad}" fill="#62b8ea" fill-opacity=".9"/>')
+        m, n, lo_v, hi_v = dot_median(levels, k)
+        if m is not None:
+            s.append(f'<line x1="{cx(k) - colw * .42:.1f}" y1="{yy(m):.1f}" x2="{cx(k) + colw * .42:.1f}" y2="{yy(m):.1f}" stroke="#f5a524" stroke-width="3" stroke-linecap="round"/>')
+        if k < len(prev) and prev[k]:
+            s.append(f'<circle cx="{cx(k) - colw * .44:.1f}" cy="{yy(prev[k]):.1f}" r="4.5" fill="none" stroke="#b0b0b0" stroke-width="1.6"/>')
+        s.append(f'<text x="{cx(k):.1f}" y="{H - B + 20}" text-anchor="middle" font-size="13" font-weight="600" fill="#e8e8e8">{E(lab_tr(labels[k]))}</text>')
+        if m is not None:
+            s.append(f'<text x="{cx(k):.1f}" y="{H - B + 37}" text-anchor="middle" font-size="11.5" fill="#f5a524">medyan {fr3(m)}</text>')
+        if n:
+            s.append(f'<text x="{cx(k):.1f}" y="{H - B + 51}" text-anchor="middle" font-size="10.5" fill="#8fa0b0">{n} katılımcı</text>')
+    lx = L
+    s.append(f'<circle cx="{lx + 5}" cy="14" r="5" fill="#62b8ea"/><text x="{lx + 15}" y="18" font-size="11.5" fill="#cfd6dd">Bir yetkilinin tahmini</text>')
+    s.append(f'<line x1="{lx + 160}" y1="14" x2="{lx + 180}" y2="14" stroke="#f5a524" stroke-width="3" stroke-linecap="round"/><text x="{lx + 186}" y="18" font-size="11.5" fill="#cfd6dd">Medyan</text>')
+    if prev:
+        s.append(f'<circle cx="{lx + 262}" cy="14" r="4.5" fill="none" stroke="#b0b0b0" stroke-width="1.6"/><text x="{lx + 272}" y="18" font-size="11.5" fill="#cfd6dd">Önceki toplantının medyanı</text>')
+    s.append("</svg>")
+    return "".join(s)
+
+
+def dot_blogu(new_d, found, cur_mid):
+    if not found:
+        return ""
+    sd, sep = found
+    labels, levels = sep["labels"], sep["levels"]
+    prev = sep["prev"] or []
+    prev_ad = AY_TR.get(sep["prev_label"], sep["prev_label"])
+    ayni = (sd == new_d)
+    # tablo
+    rows_html, bullets = [], []
+    focus, focus_steps = None, None
+    for k, lab in enumerate(labels):
+        m, n, lo_v, hi_v = dot_median(levels, k)
+        if m is None:
+            continue
+        mt = sep["median"][k] if k < len(sep["median"]) else None
+        pt = prev[k] if k < len(prev) else None
+        if mt is not None and pt is not None:
+            d = round(mt - pt, 1)
+            cls = "hk" if d > 0 else "dv" if d < 0 else "nt"
+            dtxt = f'<span class="{cls}">{"▲ +" if d > 0 else "▼ " if d < 0 else ""}{fr(d) if d else "değişmedi"}</span>'
+        else:
+            dtxt = '<span class="nt">—</span>'
+        rows_html.append(f"<tr><td>{E(lab_tr(lab))}</td><td>{fr(mt) if mt is not None else fr3(m)}</td>"
+                         f"<td>{fr(pt) if pt is not None else '—'}</td><td>{dtxt}</td><td>{fr3(lo_v)}–{fr3(hi_v)}</td></tr>")
+        if lab == "Longer run":
+            bullets.append(f'<li class="nt">Uzun vade (Fed yetkililerinin nötr faiz tahmini): medyan {fr3(m)}.</li>')
+        elif cur_mid is not None:
+            steps = round((m - cur_mid) / .25)
+            if steps > 0:
+                bullets.append(f'<li class="hk">{E(lab)} sonu: medyan {fr3(m)}, şu anki faizin ({fr3(cur_mid)}) {steps} adım (+{steps * 25} bp) üstünde. Ek artırım gösteriyor.</li>')
+            elif steps < 0:
+                bullets.append(f'<li class="dv">{E(lab)} sonu: medyan {fr3(m)}, şu anki faizin ({fr3(cur_mid)}) {-steps} adım ({steps * 25} bp) altında. İndirim gösteriyor.</li>')
+            else:
+                bullets.append(f'<li class="nt">{E(lab)} sonu: medyan {fr3(m)}, şu anki faizle aynı. Faiz sabit kalıyor.</li>')
+            if focus is None and lab.isdigit() and int(lab) == int(new_d[:4]) + 1:
+                focus, focus_steps = lab, steps
+    if focus is None and cur_mid is not None:                      # gelecek yıl yoksa ilk yıl
+        for k, lab in enumerate(labels):
+            if lab.isdigit():
+                m = dot_median(levels, k)[0]
+                if m is not None:
+                    focus, focus_steps = lab, round((m - cur_mid) / .25)
+                    break
+    if focus is not None:
+        cls = "neg" if focus_steps > 0 else "pos" if focus_steps < 0 else "neu"
+        txt = f"{focus} medyanı: {'+' if focus_steps > 0 else ''}{focus_steps} adım" + (" (şahin)" if focus_steps > 0 else " (güvercin)" if focus_steps < 0 else " (nötr)")
+        chip = f'<span class="sig {cls}">{E(txt)}</span>'
+    else:
+        chip = ""
+    note = "" if ayni else f'<p class="dpn">Bu toplantıda yeni dot plot yok (SEP yılda 4 kez yayınlanır). Gösterilen son yayınlanan dot plot: {E(fmt_date(sd))}.</p>'
+    return f"""<section class="panel dp" id="dp" aria-label="Dot plot">
+   <div class="fh"><h2>Dot plot: Fed'in faiz beklentisi <small>{E(fmt_date(sd))}</small></h2>{chip}</div>
+   <p class="dpn" style="margin-top:.4rem">Her mavi nokta, bir Fed yetkilisinin ilgili yıl sonu için uygun gördüğü faiz seviyesidir (hedef aralığın orta noktası). Turuncu çizgi medyandır, yani ortadaki yetkilinin tahmini.</p>
+   <div class="dpg">
+    <div>{dot_svg(sep, cur_mid)}</div>
+    <div>
+     <table class="dpt"><tr><th>Yıl sonu</th><th>Medyan</th><th>Önceki{(' (' + E(prev_ad) + ')') if prev_ad else ''}</th><th>Fark</th><th>En düşük–en yüksek</th></tr>{''.join(rows_html)}</table>
+     <ul class="dpr">{''.join(bullets)}</ul>
+    </div>
+   </div>
+   {note}
+   <p class="dpn">Kaynak: federalreserve.gov (Summary of Economic Projections). Kural tabanlı otomatik okuma, kesin yorum değildir. Fark sütunu Fed'in tablodaki yuvarlanmış (0,1) değerlerinden hesaplanır.</p>
+  </section>"""
+
+
 def fed_blogu(old_d, new_d, old, new, duyurular):
     fo, fn = extract_facts(old), extract_facts(new)
-    score, label, cls, comps, onerilen = fed_sinyal(fn)
+    score, label, cls, comps = fed_sinyal(fn)
     dn, do = KISA.get(fn["decision"]), KISA.get(fo["decision"])
     vn = f"{fn['vote'][0]}–{fn['vote'][1]}" if fn["vote"] else "okunamadı"
     vo = f"{fo['vote'][0]}–{fo['vote'][1]}" if fo["vote"] else ""
@@ -635,7 +764,7 @@ def fed_blogu(old_d, new_d, old, new, duyurular):
     comps_html = "".join(f"<li>{E(c)} ({'+' if v > 0 else ''}{v})</li>" for c, v in comps)
     news = "".join(f'<li><time>{E(ds)}</time><a href="{E(lk)}" target="_blank" rel="noopener">{E(ti)}</a></li>' for ds, ti, lk in duyurular)
     news_html = f'<details><summary>Son Fed duyuruları ({len(duyurular)})</summary><ul class="news">{news}</ul></details>' if news else ""
-    fomc_link = f'<a href="{E(FOMC_SITE)}">Ayrıntılı karşılaştırma sayfası</a>' if FOMC_SITE else ""
+    fomc_link = f'<div class="act"><a href="{E(FOMC_SITE)}">Ayrıntılı karşılaştırma sayfası</a></div>' if FOMC_SITE else ""
     import datetime as _dt
     now = _dt.datetime.now(_dt.timezone.utc)
     return f"""<section class="panel fed" id="fed" aria-label="Son Fed kararı">
@@ -652,8 +781,8 @@ def fed_blogu(old_d, new_d, old, new, duyurular):
     <h3>Sinyal bileşenleri</h3><ul class="sigs">{comps_html}</ul>
     {rest_html}
     <h3>Tam metin farkı</h3><div class="full">{full}</div></details>
-   <div class="act"><button class="chip" data-fedset="{onerilen}" type="button">Fed sorusunu bu sinyale göre işaretle</button>{fomc_link}</div>
    {news_html}
+   {fomc_link}
    <p class="stamp">Son güncelleme: <time id="gen" datetime="{now.strftime('%Y-%m-%dT%H:%M:%SZ')}">{now.strftime('%d.%m.%Y %H:%M')} UTC</time>. Kaynak: federalreserve.gov. Kural tabanlı otomatik özet, yapay zeka değildir.</p>
   </section>"""
 
@@ -666,12 +795,19 @@ def main():
         raise
     except Exception as e:
         sys.exit(f"Fed metni alınamadı: {e}")
+    cur_mid = range_mid(extract_facts(new)["range"])
+    try:                                       # dot plot alınamazsa sayfa yine de üretilir (blok gizlenir)
+        found = sep_for(new_d)
+    except Exception as e:
+        print("Uyarı: dot plot alınamadı:", e)
+        found = None
     page = SABLON.replace("<!--FED_OZET-->", fed_blogu(old_d, new_d, old, new, rss_duyurular()))
+    page = page.replace("<!--DOT_PLOT-->", dot_blogu(new_d, found, cur_mid))
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(page)
-    print(f"Hazır: site/index.html ({old_d} → {new_d})")
+    print(f"Hazır: site/index.html ({old_d} → {new_d}, dot plot: {found[0] if found else 'yok'})")
 
 
 if __name__ == "__main__":
