@@ -348,11 +348,20 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
  .dpg svg{max-height:calc(100vh - 195px)}
 }
 @media(max-width:900px){.fgrid{grid-template-columns:1fr}.dpg{grid-template-columns:1fr}.dpg>div:first-child{overflow-x:auto}.dpg svg{min-width:600px}}
+
+:root{--bg:#110f16;--panel:rgba(26,23,35,.92);--line:#2f2b3d}
+.panel,.bar{-webkit-backdrop-filter:none;backdrop-filter:none}
+.ecn{margin-top:.6rem}.ecn h3{margin:.4rem 0 .25rem}.ecn h3 small{font-weight:400;color:var(--mut);font-size:.74rem;margin-left:.4rem}
+.ect small{font-size:.72rem;margin-left:.15rem}
+.ect{font-size:.8rem}.ect th,.ect td{padding:.22rem .25rem}
+.ect td,.ect th{white-space:nowrap}
+@media(min-width:1200px) and (max-width:1500px){.fh small{display:none}}
+@media(min-width:1200px) and (min-height:640px) and (max-height:900px){.fed details:nth-of-type(2),.fed .stamp{display:none}}
+@media(min-width:1200px) and (min-height:640px) and (max-height:700px){.fgrid .s,.ecn h3 small,.dpr{display:none}.main>.panel{padding:.5rem .85rem}}
 </style>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div class="page">
  <header class="top">
-  <h1>Piyasa Pusulası</h1>
   <p class="lead">Fed'in son kararı ve dot plot (faiz beklentileri) Fed'in sitesinden otomatik gelir.</p>
  </header>
  <div class="main">
@@ -364,23 +373,26 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
 <script>
 (function(){
  var gen=document.getElementById("gen"); if(gen){var gd=new Date(gen.getAttribute("datetime")); if(!isNaN(gd)) gen.textContent=gd.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});}
- /* ARKA PLAN: akan çizgiler (süs). Sistem "hareketi azalt" diyorsa tek kare çizilir. */
- var cv=document.getElementById("bg"), ctx=cv.getContext("2d"), S=.75, W=0, H=0, parts=[], last=0, still=matchMedia("(prefers-reduced-motion: reduce)").matches;
- function mix(t){var g=[34,171,148],r=[247,82,95];return Math.round(g[0]+(r[0]-g[0])*t)+","+Math.round(g[1]+(r[1]-g[1])*t)+","+Math.round(g[2]+(r[2]-g[2])*t);}
- var COL=[]; for(var ci=0;ci<16;ci++) COL.push("rgba("+mix(ci/15)+",.5)");
- function sp(){return {x:Math.random()*W,y:Math.random()*H,age:0,life:140+Math.random()*260};}
- function rs(){W=Math.ceil(innerWidth*S);H=Math.ceil(innerHeight*S);cv.width=W;cv.height=H;parts=[];var n=Math.min(520,Math.round(W*H/2200));for(var i=0;i<n;i++) parts.push(sp());}
- function draw(now,dt){ctx.globalCompositeOperation="destination-out";ctx.fillStyle="rgba(0,0,0,.03)";ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation="source-over";
-  var t=now*.00018,sp_=95*S*dt,P=[],k,i,p,a,nx,ny; for(k=0;k<16;k++) P.push(new Path2D());
-  for(i=0;i<parts.length;i++){p=parts[i];a=(Math.sin(p.x*.0042+t*2)+Math.cos(p.y*.0051-t*1.6)+Math.sin((p.x+p.y)*.0027+t)*.8)*1.6;
-   nx=p.x+Math.cos(a)*sp_;ny=p.y+Math.sin(a)*sp_;k=Math.floor((.5+.5*Math.sin(a*1.2+t*3))*15.99);P[k].moveTo(p.x,p.y);P[k].lineTo(nx,ny);
+ /* ARKA PLAN: yumuşak akan çizgiler (süs). Hafif tutuldu: düşük çözünürlük, az parçacık, ağır efekt yok. */
+ var cv=document.getElementById("bg"), ctx=cv.getContext("2d"), S=.5, W=0, H=0, parts=[], last=0, acc=0, cnt=0,
+     still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ var CA=[244,114,182], CB=[167,139,250], NB=12, COL=[];            /* pembe -> mor */
+ function mix(t){return Math.round(CA[0]+(CB[0]-CA[0])*t)+","+Math.round(CA[1]+(CB[1]-CA[1])*t)+","+Math.round(CA[2]+(CB[2]-CA[2])*t);}
+ for(var ci=0;ci<NB;ci++) COL.push("rgba("+mix(ci/(NB-1))+",.55)");
+ function sp(){return {x:Math.random()*W,y:Math.random()*H,age:0,life:120+Math.random()*220};}
+ function rs(){W=Math.ceil(innerWidth*S);H=Math.ceil(innerHeight*S);cv.width=W;cv.height=H;parts=[];var n=Math.min(240,Math.round(W*H/2600));for(var i=0;i<n;i++) parts.push(sp());}
+ function draw(now,dt){ctx.globalCompositeOperation="destination-out";ctx.fillStyle="rgba(0,0,0,.04)";ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation="source-over";
+  var t=now*.00018,sp_=80*S*dt,P=[],k,i,p,a,nx,ny; for(k=0;k<NB;k++) P.push(new Path2D());
+  for(i=0;i<parts.length;i++){p=parts[i];a=(Math.sin(p.x*.011+t*2)+Math.cos(p.y*.0135-t*1.6)+Math.sin((p.x+p.y)*.0072+t)*.8)*1.6;
+   nx=p.x+Math.cos(a)*sp_;ny=p.y+Math.sin(a)*sp_;k=Math.floor((.5+.5*Math.sin(a*1.2+t*3))*(NB-.01));P[k].moveTo(p.x,p.y);P[k].lineTo(nx,ny);
    p.x=nx;p.y=ny;p.age++;if(p.age>p.life||nx<0||nx>W||ny<0||ny>H) parts[i]=sp();}
-  ctx.lineWidth=1.5;for(k=0;k<16;k++){ctx.strokeStyle=COL[k];ctx.stroke(P[k]);}}
- function loop(now){requestAnimationFrame(loop);if(now-last<33) return;var dt=Math.min(now-last,100)/1000;last=now;draw(now,dt);}
+  ctx.lineWidth=1.1;for(k=0;k<NB;k++){ctx.strokeStyle=COL[k];ctx.stroke(P[k]);}}
+ function loop(now){requestAnimationFrame(loop);if(now-last<33) return;var dt=Math.min(now-last,100)/1000;last=now;
+  var t0=performance.now();draw(now,dt);acc+=performance.now()-t0;cnt++;
+  if(cnt>=40){if(acc/cnt>5&&parts.length>70) parts.length=Math.max(70,Math.floor(parts.length*.6));acc=0;cnt=0;}}   /* yavaş bilgisayarda kendini hafifletir */
  rs(); addEventListener("resize",function(){rs();if(still) warm();});
  function warm(){ctx.clearRect(0,0,W,H);for(var i=0;i<150;i++) draw(i*33,.033);}
  if(still) warm(); else requestAnimationFrame(loop);
-
 })();
 </script>
 </html>
@@ -542,6 +554,10 @@ def num(x):
         return None
 
 
+ECON = [("Change in real GDP", "Büyüme (reel GSYH)", 1), ("Unemployment rate", "İşsizlik oranı", -1),
+        ("PCE inflation", "Enflasyon (PCE)", -1), ("Core PCE inflation", "Çekirdek enflasyon (core PCE)", -1)]
+
+
 def sep_parse(page):
     g = TableGrabber()
     g.feed(page)
@@ -550,16 +566,28 @@ def sep_parse(page):
     if not t1 or not f2:
         raise ValueError("SEP tabloları bulunamadı (Fed sayfa düzeni değişmiş olabilir)")
     rows = t1["rows"]
+
+    def with_prev(i):
+        pv, pl = None, ""
+        if i + 1 < len(rows) and rows[i + 1] and rows[i + 1][0].endswith("projection"):
+            pv = [num(c) for c in rows[i + 1][1:6]]
+            pl = rows[i + 1][0].replace(" projection", "").strip()
+        return pv, pl
+
     med, prev, prev_label = None, None, ""
     for i, r in enumerate(rows):
         if r and r[0].startswith("Federal funds rate"):
             med = [num(c) for c in r[1:6]]
-            if i + 1 < len(rows) and rows[i + 1] and rows[i + 1][0].endswith("projection"):
-                prev = [num(c) for c in rows[i + 1][1:6]]
-                prev_label = rows[i + 1][0].replace(" projection", "").strip()
+            prev, prev_label = with_prev(i)
             break
     if med is None:
         raise ValueError("Tablo 1'de Federal funds rate satırı yok")
+    econ = []
+    for key, tr, good in ECON:                                   # büyüme, işsizlik, enflasyon (bulunamazsa atlanır)
+        for i, r in enumerate(rows):
+            if r and r[0].strip().lower().startswith(key.lower()):
+                econ.append((tr, [num(c) for c in r[1:6]], with_prev(i)[0], good))
+                break
     hdr = f2["rows"][0]
     labels = [c for c in hdr[1:] if c]
     levels = []
@@ -572,7 +600,7 @@ def sep_parse(page):
         levels.append((rate, counts))
     if not labels or not any(any(c) for _, c in levels):
         raise ValueError("Dot plot tablosu boş")
-    return {"labels": labels, "levels": levels, "median": med, "prev": prev, "prev_label": prev_label}
+    return {"labels": labels, "levels": levels, "median": med, "prev": prev, "prev_label": prev_label, "econ": econ}
 
 
 def fetch_sep(date):
@@ -652,7 +680,7 @@ def dot_svg(sep, cur_mid):
     used = [r for r, c in levels if any(c)]
     vals = used + ([cur_mid] if cur_mid else []) + [x for x in prev if x]
     lo, hi = min(vals) - 0.2, max(vals) + 0.2
-    W, H, L, R, T, B = 680, 390, 50, 14, 38, 56
+    W, H, L, R, T, B = 600, 440, 44, 12, 36, 60
     pw, ph = W - L - R, H - T - B
     yy = lambda v: T + (hi - v) / (hi - lo) * ph
     colw = pw / nc
@@ -661,39 +689,73 @@ def dot_svg(sep, cur_mid):
     g = math.ceil(lo / .25 - 1e-9) * .25
     while g <= hi + 1e-9:                                           # her çeyrek puanda yatay çizgi
         y = yy(g)
-        s.append(f'<line x1="{L}" y1="{y:.1f}" x2="{W - R}" y2="{y:.1f}" stroke="#3a3a3a" stroke-width="1"/>'
-                 f'<text x="{L - 8}" y="{y + 4:.1f}" text-anchor="end" font-size="11" fill="#8fa0b0">{fr(g, 2)}</text>')
+        s.append(f'<line x1="{L}" y1="{y:.1f}" x2="{W - R}" y2="{y:.1f}" stroke="#3a3548" stroke-width="1"/>'
+                 f'<text x="{L - 7}" y="{y + 4:.1f}" text-anchor="end" font-size="11.5" fill="#9a93ad">{fr(g, 2)}</text>')
         g += .25
     if cur_mid:                                                      # şu anki politika faizi
         y = yy(cur_mid)
-        s.append(f'<line x1="{L}" y1="{y:.1f}" x2="{W - R}" y2="{y:.1f}" stroke="#9aa7b4" stroke-width="1.4" stroke-dasharray="5 4"/>'
-                 f'<text x="{W - R}" y="{y - 5:.1f}" text-anchor="end" font-size="11" fill="#9aa7b4">Şu anki faiz (orta nokta {fr3(cur_mid)})</text>')
+        s.append(f'<line x1="{L}" y1="{y:.1f}" x2="{W - R}" y2="{y:.1f}" stroke="#b9b2cc" stroke-width="1.4" stroke-dasharray="5 4"/>'
+                 f'<text x="{W - R}" y="{y - 5:.1f}" text-anchor="end" font-size="11.5" fill="#b9b2cc">Şu anki faiz ({fr3(cur_mid)})</text>')
     for k in range(nc):
         for rate, c in levels:
             n = c[k]
             if not n:
                 continue
-            sp = min(14.0, (colw - 30) / max(n, 1))
-            rad = 5.0 if n <= 9 else 4.2
+            rows_ = 1 if n <= 6 else 2 if n <= 12 else 3
+            cols_ = math.ceil(n / rows_)
+            sp = min(12.0, (colw - 22) / cols_)
+            rad = max(3.2, min(5.2, sp * .46))
             for i in range(n):
-                s.append(f'<circle cx="{cx(k) + (i - (n - 1) / 2) * sp:.1f}" cy="{yy(rate):.1f}" r="{rad}" fill="#62b8ea" fill-opacity=".9"/>')
+                xx = cx(k) + (i // rows_ - (cols_ - 1) / 2) * sp
+                y2 = yy(rate) + (i % rows_ - (rows_ - 1) / 2) * (rad * 2 + .8)
+                s.append(f'<circle cx="{xx:.1f}" cy="{y2:.1f}" r="{rad:.1f}" fill="#62b8ea" fill-opacity=".92"/>')
         m, n, lo_v, hi_v = dot_median(levels, k)
         if m is not None:
-            s.append(f'<line x1="{cx(k) - colw * .42:.1f}" y1="{yy(m):.1f}" x2="{cx(k) + colw * .42:.1f}" y2="{yy(m):.1f}" stroke="#f5a524" stroke-width="3" stroke-linecap="round"/>')
+            s.append(f'<line x1="{cx(k) - colw * .44:.1f}" y1="{yy(m):.1f}" x2="{cx(k) + colw * .44:.1f}" y2="{yy(m):.1f}" stroke="#f5a524" stroke-width="3" stroke-linecap="round"/>')
         if k < len(prev) and prev[k]:
-            s.append(f'<circle cx="{cx(k) - colw * .44:.1f}" cy="{yy(prev[k]):.1f}" r="4.5" fill="none" stroke="#b0b0b0" stroke-width="1.6"/>')
-        s.append(f'<text x="{cx(k):.1f}" y="{H - B + 20}" text-anchor="middle" font-size="13" font-weight="600" fill="#e8e8e8">{E(lab_tr(labels[k]))}</text>')
+            s.append(f'<circle cx="{cx(k) - colw * .45:.1f}" cy="{yy(prev[k]):.1f}" r="4.6" fill="none" stroke="#c9c3d9" stroke-width="1.7"/>')
+        s.append(f'<text x="{cx(k):.1f}" y="{H - B + 20}" text-anchor="middle" font-size="14" font-weight="600" fill="#ecebf2">{E(lab_tr(labels[k]))}</text>')
         if m is not None:
-            s.append(f'<text x="{cx(k):.1f}" y="{H - B + 37}" text-anchor="middle" font-size="11.5" fill="#f5a524">medyan {fr3(m)}</text>')
+            s.append(f'<text x="{cx(k):.1f}" y="{H - B + 38}" text-anchor="middle" font-size="12" fill="#f5a524">medyan {fr3(m)}</text>')
         if n:
-            s.append(f'<text x="{cx(k):.1f}" y="{H - B + 51}" text-anchor="middle" font-size="10.5" fill="#8fa0b0">{n} katılımcı</text>')
+            s.append(f'<text x="{cx(k):.1f}" y="{H - B + 53}" text-anchor="middle" font-size="11" fill="#9a93ad">{n} katılımcı</text>')
     lx = L
-    s.append(f'<circle cx="{lx + 5}" cy="14" r="5" fill="#62b8ea"/><text x="{lx + 15}" y="18" font-size="11.5" fill="#cfd6dd">Bir yetkilinin tahmini</text>')
-    s.append(f'<line x1="{lx + 160}" y1="14" x2="{lx + 180}" y2="14" stroke="#f5a524" stroke-width="3" stroke-linecap="round"/><text x="{lx + 186}" y="18" font-size="11.5" fill="#cfd6dd">Medyan</text>')
+    s.append(f'<circle cx="{lx + 5}" cy="14" r="5" fill="#62b8ea"/><text x="{lx + 15}" y="18.5" font-size="12" fill="#d9d5e6">Bir yetkilinin tahmini</text>')
+    s.append(f'<line x1="{lx + 150}" y1="14" x2="{lx + 172}" y2="14" stroke="#f5a524" stroke-width="3" stroke-linecap="round"/><text x="{lx + 178}" y="18.5" font-size="12" fill="#d9d5e6">Medyan</text>')
     if prev:
-        s.append(f'<circle cx="{lx + 262}" cy="14" r="4.5" fill="none" stroke="#b0b0b0" stroke-width="1.6"/><text x="{lx + 272}" y="18" font-size="11.5" fill="#cfd6dd">Önceki toplantının medyanı</text>')
+        s.append(f'<circle cx="{lx + 246}" cy="14" r="4.6" fill="none" stroke="#c9c3d9" stroke-width="1.7"/><text x="{lx + 256}" y="18.5" font-size="12" fill="#d9d5e6">Önceki toplantının medyanı</text>')
     s.append("</svg>")
     return "".join(s)
+
+
+def econ_html(sep, prev_ad):
+    if not sep.get("econ"):
+        return ""
+    labs = sep["labels"]
+    head = "".join(f"<th>{E(lab_tr(l))}</th>" for l in labs)
+    rows = []
+    for tr, mm, pv, good in sep["econ"]:
+        cells = []
+        for k in range(len(labs)):
+            v = mm[k] if k < len(mm) else None
+            if v is None:
+                cells.append("<td>—</td>")
+                continue
+            p = pv[k] if pv and k < len(pv) else None
+            if p is None:
+                dh = ""
+            else:
+                d = round(v - p, 1)
+                if d == 0:
+                    dh = ' <small class="nt">=</small>'
+                else:
+                    cls = "dv" if (d > 0) == (good > 0) else "hk"        # iyi yönde yeşil, kötü yönde kırmızı
+                    dh = f' <small class="{cls}">{"▲" if d > 0 else "▼"}{fr(abs(d))}</small>'
+            cells.append(f"<td>{fr(v)}{dh}</td>")
+        rows.append(f"<tr><td>{E(tr)}</td>{''.join(cells)}</tr>")
+    ref = f" (önceki: {E(prev_ad)})" if prev_ad else ""
+    return (f'<div class="ecn"><h3>Fed ekonomiyi nasıl görüyor? <small>medyan projeksiyon (%), oklar önceki projeksiyona göre değişim{ref}</small></h3>'
+            f'<table class="dpt ect"><tr><th>Gösterge</th>{head}</tr>{"".join(rows)}</table></div>')
 
 
 def dot_blogu(new_d, found, cur_mid):
@@ -806,6 +868,7 @@ def fed_blogu(old_d, new_d, old, new, duyurular):
    <p class="read">{E(okuma)}</p>
    <h3>Metinde ne değişti? ({E(fmt_date(old_d))} → {E(fmt_date(new_d))})</h3>
    <ul class="chg">{chg_html}</ul>
+   <!--ECON-->
    <details><summary>Daha fazla ayrıntı: puan bileşenleri ve tam metin farkı</summary>
     <h3>Sinyal bileşenleri</h3><ul class="sigs">{comps_html}</ul>
     {rest_html}
@@ -832,6 +895,11 @@ def main():
         found = None
     page = SABLON.replace("<!--FED_OZET-->", fed_blogu(old_d, new_d, old, new, rss_duyurular()))
     page = page.replace("<!--DOT_PLOT-->", dot_blogu(new_d, found, cur_mid))
+    econ = ""
+    if found:                                            # ekonomi projeksiyonları (büyüme, işsizlik, enflasyon) sol kutuda
+        sep = found[1]
+        econ = econ_html(sep, AY_TR.get(sep["prev_label"], sep["prev_label"]))
+    page = page.replace("<!--ECON-->", econ)
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
