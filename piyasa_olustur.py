@@ -398,7 +398,7 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
 </html>
 '''
 
-FOMC_SITE = "https://ygtclh.github.io/fomc/"      # ayrıntılı karşılaştırma sayfanın adresi (boş bırakırsan bağlantı çıkmaz)
+FOMC_SITE = ""      # ayrıntılı karşılaştırma sayfanın adresi (boş bırakırsan bağlantı çıkmaz)
 RSS_URL = "https://www.federalreserve.gov/feeds/press_monetary.xml"
 SEP_URL = "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl{d}.htm"
 KISA = {"raise": "artırım", "maintain": "sabit", "lower": "indirim"}          # küçük harfli karşılıklar
