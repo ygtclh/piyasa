@@ -355,6 +355,17 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
 .ect small{font-size:.72rem;margin-left:.15rem}
 .ect{font-size:.8rem}.ect th,.ect td{padding:.22rem .25rem}
 .ect td,.ect th{white-space:nowrap}
+.main>*,.dpg>*{min-width:0}
+.ecn{overflow-x:auto}
+@media(max-width:1199px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){
+ .ect{font-size:.74rem}.ect th:nth-child(5),.ect td:nth-child(5){display:none}
+ .ect td:first-child,.ect th:first-child{white-space:normal}
+ .ecn h3 small{display:block;margin:.15rem 0 0}
+ .dpg svg{min-width:520px}
+ }
+@media(max-width:400px){.ect{font-size:.68rem}.ect th,.ect td{padding:.2rem .12rem}.ect td:first-child{max-width:6.2rem} .dpg>div:first-child::after{content:"← Grafiği yana kaydırabilirsin →";display:block;text-align:center;font-size:.72rem;color:var(--mut);margin-top:.2rem}
+}
 @media(min-width:1200px) and (max-width:1500px){.fh small{display:none}}
 @media(min-width:1200px) and (min-height:640px) and (max-height:900px){.fed details:nth-of-type(2),.fed .stamp{display:none}}
 @media(min-width:1200px) and (min-height:640px) and (max-height:700px){.fgrid .s,.ecn h3 small,.dpr{display:none}.main>.panel{padding:.5rem .85rem}}
