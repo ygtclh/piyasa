@@ -356,13 +356,15 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
 .ect{font-size:.8rem}.ect th,.ect td{padding:.22rem .25rem}
 .ect td,.ect th{white-space:nowrap}
 .main>*,.dpg>*{min-width:0}
-.ecn{overflow-x:auto}
+.ecn{overflow-x:auto;overflow-y:hidden}
 @media(max-width:1199px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1200px){.main>.panel{scrollbar-color:transparent transparent}.main>.panel:hover{scrollbar-color:#4a4560 transparent}}
 @media(max-width:900px){
  .ect{font-size:.74rem}.ect th:nth-child(5),.ect td:nth-child(5){display:none}
  .ect td:first-child,.ect th:first-child{white-space:normal}
  .ecn h3 small{display:block;margin:.15rem 0 0}
  .dpg svg{min-width:520px}
+ .dpg>div:first-child{overflow-y:hidden}
  }
 @media(max-width:400px){.ect{font-size:.68rem}.ect th,.ect td{padding:.2rem .12rem}.ect td:first-child{max-width:6.2rem} .dpg>div:first-child::after{content:"← Grafiği yana kaydırabilirsin →";display:block;text-align:center;font-size:.72rem;color:var(--mut);margin-top:.2rem}
 }
