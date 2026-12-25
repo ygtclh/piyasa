@@ -369,6 +369,7 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
 @media(max-width:400px){.ect{font-size:.68rem}.ect th,.ect td{padding:.2rem .12rem}.ect td:first-child{max-width:6.2rem} .dpg>div:first-child::after{content:"← Grafiği yana kaydırabilirsin →";display:block;text-align:center;font-size:.72rem;color:var(--mut);margin-top:.2rem}
 }
 @media(min-width:1200px) and (max-width:1500px){.fh small{display:none}}
+@media(min-width:1200px) and (min-height:640px) and (max-height:960px){.fed .read{display:none}}
 @media(min-width:1200px) and (min-height:640px) and (max-height:900px){.fed details:nth-of-type(2),.fed .stamp{display:none}}
 @media(min-width:1200px) and (min-height:640px) and (max-height:700px){.fgrid .s,.ecn h3 small,.dpr{display:none}.main>.panel{padding:.5rem .85rem}}
 </style>
@@ -381,7 +382,7 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
   <!--FED_OZET-->
   <!--DOT_PLOT-->
  </div>
- <div class="fine"><b>Bu bir tahmin değil.</b> Sayfa Fed'in yayınladığı metin ve verileri özetler, kural tabanlı basit okumalar ekler. Yatırım tavsiyesi değildir; gerçek piyasalar bu okumalara uymayabilir. Kararlarını kendi araştırmanla ver. Sayfa hiçbir kişisel veri toplamaz.</div>
+ <div class="fine"><b>Bu bir tahmin değil.</b> Sayfa Fed'in yayınladığı metin ve verileri özetler, kural tabanlı basit okumalar ekler. Yatırım tavsiyesi değildir; gerçek piyasalar bu okumalara uymayabilir. Kararlarını kendi araştırmanla ver. Sayfa hiçbir kişisel veri toplamaz. Sürüm 9.</div>
 </div>
 <script>
 (function(){
@@ -683,6 +684,14 @@ def range_mid(rng):
     return (frac(m.group(1)) + frac(m.group(2))) / 2 if m else None
 
 
+def range_fmt(rng):
+    """'4 to 4-1/4 percent' -> '%4,00–4,25' (okunamazsa metni olduğu gibi döndürür)"""
+    m = re.search(r"([0-9]+(?:-[0-9]+/[0-9]+|/[0-9]+)?) to ([0-9]+(?:-[0-9]+/[0-9]+|/[0-9]+)?)", rng or "")
+    if not m:
+        return rng or ""
+    return "%" + fr(frac(m.group(1)), 2) + "–" + fr(frac(m.group(2)), 2)
+
+
 def lab_tr(s):
     return "Uzun vade" if s == "Longer run" else s
 
@@ -874,7 +883,7 @@ def fed_blogu(old_d, new_d, old, new, duyurular):
     return f"""<section class="panel fed" id="fed" aria-label="Son Fed kararı">
    <div class="fh"><h2>Son Fed kararı <small>otomatik güncellenir, {E(fmt_date(new_d))}</small></h2><span class="sig {cls}">{label}</span></div>
    <div class="fgrid">
-    <div><div class="k">Karar</div><div class="v">{E(TR_TITLE.get(fn['decision'], 'okunamadı'))} <small>{E(fn['range'] or '')}</small></div><div class="s">önceki toplantı: {E(TR_TITLE.get(fo['decision'], 'okunamadı'))}</div></div>
+    <div><div class="k">Karar</div><div class="v">{E(TR_TITLE.get(fn['decision'], 'okunamadı'))} <small>{E(range_fmt(fn['range']))}</small></div><div class="s">önceki toplantı: {E(TR_TITLE.get(fo['decision'], 'okunamadı'))}</div></div>
     <div><div class="k">Oy dağılımı</div><div class="v">{E(vn)}</div><div class="s">önceki: {E(vo or 'okunamadı')}</div></div>
     <div><div class="k">Karşı oy</div><div class="v" style="font-size:1.05rem">{diss_v}</div><div class="s">{diss_s}</div></div>
    </div>
