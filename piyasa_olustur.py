@@ -227,7 +227,7 @@ SABLON = r'''<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Piyasa Pusulası: son Fed kararı ve dot plot</title>
-<meta name="description" content="Fed'in son faiz kararı, oy dağılımı, metindeki değişiklikler ve dot plot (faiz beklentileri) otomatik güncellenir. Tahmin değildir, yatırım tavsiyesi değildir.">
+<meta name="description" content="Fed'in son faiz kararı, oy dağılımı, metindeki değişiklikler ve dot plot (faiz beklentileri) otomatik güncellenir. Bilgilendirme amaçlıdır, yatırım tavsiyesi içermez.">
 <meta property="og:title" content="Piyasa Pusulası">
 <meta property="og:description" content="Fed'in son kararı ve dot plot, Fed'in sitesinden otomatik gelir.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E">
@@ -382,7 +382,7 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
   <!--FED_OZET-->
   <!--DOT_PLOT-->
  </div>
- <div class="fine"><b>Bu bir tahmin değil.</b> Sayfa Fed'in yayınladığı metin ve verileri özetler, kural tabanlı basit okumalar ekler. Yatırım tavsiyesi değildir; gerçek piyasalar bu okumalara uymayabilir. Kararlarını kendi araştırmanla ver. Sayfa hiçbir kişisel veri toplamaz. Sürüm 9.</div>
+ <div class="fine"><b>Bilgilendirme:</b> Bu sayfa, Federal Reserve'in kamuya açık karar metni ve projeksiyonlarını otomatik olarak derler ve basit, kural tabanlı okumalarla özetler. İçerik yatırım tavsiyesi ya da piyasa tahmini değildir; kararlarınızı kendi değerlendirmenize göre vermenizi öneririz. Sayfa kişisel veri toplamaz. Sürüm 10.</div>
 </div>
 <script>
 (function(){
