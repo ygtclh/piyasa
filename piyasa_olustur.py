@@ -382,8 +382,9 @@ footer{margin-top:1.2rem;color:var(--mut);font-size:.82rem}
   <!--FED_OZET-->
   <!--DOT_PLOT-->
  </div>
- <div class="fine"><b>Bilgilendirme:</b> Bu sayfa, Federal Reserve'in kamuya açık karar metni ve projeksiyonlarını otomatik olarak derler ve basit, kural tabanlı okumalarla özetler. İçerik yatırım tavsiyesi ya da piyasa tahmini değildir; kararlarınızı kendi değerlendirmenize göre vermenizi öneririz. Sayfa kişisel veri toplamaz. Sürüm 10.</div>
+ <div class="fine"><b>Bilgilendirme:</b> Bu sayfa, Federal Reserve'in kamuya açık karar metni ve projeksiyonlarını otomatik olarak derler ve basit, kural tabanlı okumalarla özetler. İçerik yatırım tavsiyesi ya da piyasa tahmini değildir; kararlarınızı kendi değerlendirmenize göre vermenizi öneririz. Sayfa kişisel veri toplamaz. Sürüm 11.</div>
 </div>
+<!--YARDIMCI-->
 <script>
 (function(){
  var gen=document.getElementById("gen"); if(gen){var gd=new Date(gen.getAttribute("datetime")); if(!isNaN(gd)) gen.textContent=gd.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});}
@@ -901,6 +902,179 @@ def fed_blogu(old_d, new_d, old, new, duyurular):
   </section>"""
 
 
+YARDIMCI = r'''<style>
+.yb{position:fixed;right:18px;bottom:48px;z-index:30;display:flex;align-items:center;gap:.45rem;background:#6d4fe0;color:#fff;border:0;border-radius:99px;padding:.6rem 1rem;font:600 .9rem system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.yb:hover{background:#7d60f0}.yb:focus-visible,.yp button:focus-visible,.yp input:focus-visible{outline:2px solid #f0a8d8;outline-offset:2px}
+.yb svg{width:18px;height:18px}
+.yp{position:fixed;right:18px;bottom:98px;z-index:30;width:370px;max-width:calc(100vw - 24px);max-height:min(580px,calc(100vh - 130px));display:flex;flex-direction:column;background:#1c1828;border:1px solid #3a3350;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.6);overflow:hidden}
+.yp[hidden]{display:none}
+.yh{display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem;padding:.7rem .9rem;border-bottom:1px solid #3a3350}
+.yh b{display:block;font-size:.95rem}.yh small{display:block;color:#a9a2c0;font-size:.74rem;line-height:1.35;margin-top:.1rem}
+.yk{background:none;border:0;color:#a9a2c0;font-size:1.4rem;line-height:1;cursor:pointer;padding:0 .2rem}
+.ym{flex:1;min-height:90px;overflow-y:auto;padding:.7rem .9rem;display:flex;flex-direction:column;gap:.5rem;scrollbar-width:thin}
+.ym .m{max-width:92%;padding:.5rem .7rem;border-radius:12px;font-size:.86rem;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
+.ym .b{align-self:flex-start;background:#2a2540;color:#ecebf2;border-bottom-left-radius:4px}
+.ym .u{align-self:flex-end;background:#6d4fe0;color:#fff;border-bottom-right-radius:4px}
+.yc{display:flex;flex-wrap:wrap;gap:.35rem;padding:.4rem .9rem .6rem;max-height:116px;overflow-y:auto;scrollbar-width:thin}
+.yc button{background:#2a2540;border:1px solid #3a3350;color:#e2def0;border-radius:99px;padding:.28rem .65rem;font-size:.78rem;cursor:pointer}
+.yc button:hover{border-color:#8f7bf0}
+.yf{display:flex;gap:.4rem;padding:.6rem .9rem;border-top:1px solid #3a3350}
+.yf input{flex:1;min-width:0;background:#13101c;border:1px solid #3a3350;border-radius:10px;color:#fff;padding:.5rem .65rem;font-size:.88rem}
+.yf button{background:#6d4fe0;border:0;color:#fff;border-radius:10px;padding:0 .9rem;font-weight:600;cursor:pointer}
+@media(max-width:600px){.yb{right:12px;bottom:14px}.yp{right:8px;left:8px;width:auto;bottom:66px;max-height:calc(100vh - 90px)}}
+@media(prefers-reduced-motion:no-preference){.ym .m{animation:ypop .2s ease-out}@keyframes ypop{from{opacity:0;transform:translateY(4px)}}}
+</style>
+<button id="yb" class="yb" type="button" aria-expanded="false" aria-controls="yp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Yardımcı</span></button>
+<section id="yp" class="yp" role="dialog" aria-label="Otomatik yardımcı" hidden>
+ <div class="yh"><div><b>Otomatik yardımcı</b><small>Yapay zeka değildir. Sayfadaki verilerden ve hazır açıklamalardan cevap üretir. Yazdıklarınız kaydedilmez, tarayıcınızdan çıkmaz.</small></div><button id="yk" class="yk" type="button" aria-label="Kapat">×</button></div>
+ <div id="ym" class="ym" aria-live="polite"></div>
+ <div id="yc" class="yc"></div>
+ <form id="yf" class="yf" autocomplete="off"><input id="yi" type="text" maxlength="200" placeholder="Bir soru yazın, örn. dot plot nedir?" aria-label="Sorunuz"><button type="submit">Gönder</button></form>
+</section>
+<script type="application/json" id="yveri">@@VERI@@</script>
+<script>
+(function(){
+ var el=document.getElementById("yveri"); if(!el) return;
+ var V; try{V=JSON.parse(el.textContent);}catch(e){return;}
+ var btn=document.getElementById("yb"), pan=document.getElementById("yp"), box=document.getElementById("ym"), chipsEl=document.getElementById("yc"),
+     form=document.getElementById("yf"), inp=document.getElementById("yi"), closeB=document.getElementById("yk"), opened=false;
+ function nz(s){return String(s||"").toLocaleLowerCase("tr").replace(/ı/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+ function add(t,who){var d=document.createElement("div"); d.className="m "+who; d.textContent=t; box.appendChild(d); box.scrollTop=box.scrollHeight;}
+ var dot=V.dot, eko=V.ekonomi||[];
+ function adimTxt(a){return a>0?a+" adım (+"+(a*25)+" bp) artırım":a<0?(-a)+" adım ("+(a*25)+" bp) indirim":"şu anki faizle aynı";}
+ function gunKaldi(){var s=V.sonraki; if(!s) return null; var n=new Date(), t=Date.UTC(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8)), b=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()); return Math.round((t-b)/864e5);}
+ var CIP=[["Bu toplantıda ne değişti?","ne degisti"],["Dot plot ne gösteriyor?","dot plot ne gosteriyor"],["Dot plot nedir?","dot plot nedir"],["Medyan ne demek?","medyan ne demek"],
+          ["Şahin / güvercin nedir?","sahin guvercin nedir"],["Karşı oy nedir?","karsi oy nedir"],["Ekonomi tablosunu nasıl okurum?","ekonomi tablosu nasil okunur"],
+          ["Sonraki toplantı ne zaman?","sonraki toplanti ne zaman"],["Veriler nereden geliyor?","veriler nereden geliyor"]];
+ var FALL="Bunu anlayamadım. Aşağıdaki konulardan birini seçebilir ya da sorunuzu farklı kelimelerle yazabilirsiniz.";
+ var I=[
+  {re:/yapay zeka|\bbot\b|robot|kimsin|insan misin|chatgpt|claude|gpt/,a:function(){return "Ben otomatik bir yardımcıyım, yapay zeka değilim. Sayfadaki Fed verilerinden ve hazır açıklamalardan cevap üretiyorum. Yazdıklarınız kaydedilmez ve tarayıcınızdan dışarı çıkmaz.";}},
+  {re:/alayim|almali|alinir mi|satayim|satmali|satilir mi|yatirim|tavsiye|yukselecek|yukselir mi|dusecek|duser mi|nereye gider|long|short|kaldirac|portfoy|fiyat hedef/,
+   test:function(t){return /(altin|nasdaq|hisse|borsa|bitcoin|btc|dolar|gumus|endeks)/.test(t)&&/(etkile|ne olur|anlam|yorum|alayim|yukselir|duser|icin)/.test(t);},
+   a:function(){return "Yatırım tavsiyesi ya da piyasa tahmini veremem; piyasalara etkisini de yorumlayamam. Size Fed'in açıkladığı veriyi ve terimleri sade bir dille anlatabilirim. Örneğin \"Bu toplantıda ne değişti?\" ya da \"Dot plot ne gösteriyor?\" diye sorabilirsiniz. Kararlarınızı kendi değerlendirmenize ve gerekirse yetkili bir uzmana danışarak vermenizi öneririz.";}},
+  {re:/ne degis|degisen|degisti|son karar|ozet|bu toplanti|karar ne|ne oldu/,a:function(){
+     var s=V.karar_tarih+" toplantısında Fed faizi "+V.karar_fiil+" ("+V.aralik+"). Oy dağılımı "+V.oy+(V.onceki_oy?" (önceki toplantıda "+V.onceki_oy+")":"")+"; "+V.karsi_cumle+".";
+     if(V.degisimler&&V.degisimler.length) s+="\nMetinde öne çıkan değişiklikler: "+V.degisimler.join("; ")+".";
+     return s+"\nSayfadaki otomatik işaret: "+V.sinyal+" (kaba, kural tabanlı bir okumadır).";}},
+  {re:/gosteriyor|dot plot.*(sonuc|ne diyor)|beklenti|kac (artirim|indirim)|yil sonu|\b202[6-9]\b|ileride/,a:function(){
+     if(!dot) return "Bu sayfada şu an dot plot verisi yok.";
+     var l=[],i; for(i=0;i<dot.yillar.length;i++){var y=dot.yillar[i]; if(y.adim===null) continue; l.push(y.yil+" sonu: medyan "+y.medyan+" ("+adimTxt(y.adim)+")");}
+     return "Fed yetkililerinin "+dot.tarih+" tarihli tahminlerine göre (şu anki faiz orta noktası "+dot.mevcut+"):\n"+l.join("\n")+(dot.uzun?"\nUzun vade (nötr faiz tahmini): medyan "+dot.uzun+".":"")+"\nBu, yetkililerin kendi beklentisidir; piyasa tahmini değildir ve her toplantıda değişebilir.";}},
+  {re:/dot ?plot|nokta/,a:function(){return "Dot plot (nokta grafiği), Fed yetkililerinin her yıl sonu için uygun gördüğü faiz seviyesini gösterir. Her mavi nokta bir yetkilinin tahminidir, turuncu çizgi ortadaki (medyan) tahmindir. Yılda dört kez (Mart, Haziran, Eylül, Aralık) ekonomik projeksiyonlarla birlikte yayımlanır. Bir söz değil, bir görüş yoklamasıdır: yetkililer fikir değiştirebilir."+(dot?"\nSayfadaki son dot plot: "+dot.tarih+".":"");}},
+  {re:/medyan|ortanca/,a:function(){var ex=""; if(dot){for(var i=0;i<dot.yillar.length;i++){if(dot.yillar[i].adim!==null){ex=" Örneğin sayfada "+dot.yillar[i].yil+" sonu için medyan "+dot.yillar[i].medyan+"."; break;}}}
+     return "Medyan, tahminler küçükten büyüğe dizildiğinde ortadaki değerdir. Dot plot'ta ortadaki yetkilinin faiz tahminidir; uç görüşlerden etkilenmez. Katılımcı sayısı çiftse iki ortadaki değerin ortalaması alınır."+ex;}},
+  {re:/sahin|guvercin|hawk|dove/,a:function(){return "Şahin (hawkish), enflasyonla mücadele için faizleri yüksek tutmayı ya da artırmayı savunan yaklaşımdır. Güvercin (dovish) ise büyümeyi ve istihdamı desteklemek için faizleri düşürmeyi ya da düşük tutmayı savunur. Sayfadaki işaret kaba bir kuraldır: faiz artırıldıysa ve karşı oylar daha sıkı yöndeyse şahin, tersi ise güvercin der. Şu anki işaret: "+V.sinyal+".";}},
+  {re:/karsi oy|muhalif|dissent|\boy\b|oylama|oy dagilimi/,a:function(){return "Fed kararları Federal Açık Piyasa Komitesi'nin (FOMC) oylamasıyla alınır. Kararın aksine oy kullanan üyeye karşı oy (dissent) denir. Karşı oyun yönü (daha sıkı ya da daha gevşek politika isteme), kurul içindeki görüş ayrılığını gösterir. Bu toplantıda oy dağılımı "+V.oy+"; "+V.karsi_cumle+".";}},
+  {re:/ekonomi|enflasyon|issizlik|buyume|gsyh|pce|projeksiyon|\bsep\b|tablo/,a:function(){var ex="";
+     if(eko.length&&eko[0].degerler.length){var e=eko[0],d=e.degerler[0]; ex=" Örneğin "+e.ad+" için "+d.yil+" medyanı "+d.v+(d.d&&d.d!=="="?", önceki projeksiyona göre "+d.d:"")+".";}
+     return "Tablo, Fed yetkililerinin büyüme, işsizlik ve enflasyon için yıl yıl medyan projeksiyonlarını (yüzde olarak) gösterir. SEP adı verilen bu özet yılda dört kez yayımlanır. Oklar bir önceki projeksiyona göre değişimi gösterir; yeşil olumlu yöndeki değişimi (büyümenin artması, işsizliğin ya da enflasyonun düşmesi), kırmızı olumsuz yöndekini gösterir."+ex;}},
+  {re:/\bbp\b|baz puan|bazis/,a:function(){return "bp, baz puan demektir: yüzde birin yüzde biri. 25 bp = %0,25. Fed faizi genellikle 25 bp'lik adımlarla değiştirir. Sayfada \"adım\" dediğimiz şey bu 25 bp'lik adımdır.";}},
+  {re:/sonraki|ne zaman|takvim|tarih/,a:function(){var g=gunKaldi(); if(!V.sonraki_ad) return "Takvimde bundan sonraki toplantı bulunamadı.";
+     return "Bir sonraki FOMC toplantısı "+V.sonraki_ad+(g!==null&&g>=0?" (yaklaşık "+g+" gün sonra)":"")+". Karar genellikle toplantının ikinci günü Türkiye saatiyle 22:00'de açıklanır.";}},
+  {re:/kaynak|nereden|guncel|siklik|otomatik|veri/,a:function(){var g=""; try{g=new Date(V.guncelleme).toLocaleString("tr-TR");}catch(e){}
+     return "Karar metni ve dot plot, Fed'in resmî sitesinden (federalreserve.gov) otomatik çekilir. Sayfa FOMC günlerinde sık, diğer hafta içi günlerde saatte bir yenilenir."+(g?" Son güncelleme: "+g+".":"")+" Okumalar kural tabanlıdır; yorum ya da tavsiye içermez.";}},
+  {re:/yardim|neler sorabilir|ne yapabilir|konu/,a:function(){return "Şunları sorabilirsiniz: bu toplantıda ne değişti, dot plot ne gösteriyor, dot plot / medyan / şahin-güvercin / karşı oy / baz puan ne demek, ekonomi tablosu nasıl okunur, sonraki toplantı ne zaman, veriler nereden geliyor.";}},
+  {re:/^(merhaba|selam|iyi gunler|gunaydin|hey|iyi aksamlar)/,a:function(){return "Merhaba! Aşağıdaki sorulardan birini seçebilir ya da kendi sorunuzu yazabilirsiniz.";}},
+  {re:/tesekkur|sag ol|eyvallah/,a:function(){return "Rica ederim.";}}
+ ];
+ function reply(q){var t=nz(q).trim(); if(!t) return null; for(var i=0;i<I.length;i++){if(I[i].re.test(t)||(I[i].test&&I[i].test(t))) return I[i].a(t);} return FALL;}
+ function ask(q){var r=reply(q); if(r===null) return; add(q,"u"); setTimeout(function(){add(r,"b");},220);}
+ CIP.forEach(function(c){var b=document.createElement("button"); b.type="button"; b.textContent=c[0]; b.addEventListener("click",function(){ask(c[0]);}); chipsEl.appendChild(b);});
+ function open(o){pan.hidden=!o; btn.setAttribute("aria-expanded",o?"true":"false");
+  if(o){ if(!opened){opened=true; add("Merhaba! Ben otomatik bir yardımcıyım, yapay zeka değilim. Bu sayfadaki Fed verilerini ve terimleri açıklayabilirim. Yatırım tavsiyesi ya da piyasa tahmini veremem.","b");} setTimeout(function(){inp.focus();},50);} else btn.focus();}
+ btn.addEventListener("click",function(){open(pan.hidden);});
+ closeB.addEventListener("click",function(){open(false);});
+ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!pan.hidden) open(false);});
+ form.addEventListener("submit",function(e){e.preventDefault(); var q=inp.value.trim(); inp.value=""; if(q) ask(q);});
+})();
+</script>
+'''
+
+
+def kisa_degisimler(old, new, limit=4):
+    """Eşleşen cümle çiftlerinde kısa kelime değişimleri: 'maintain' yerine 'raise' gibi (yardımcının cevabı için, düz metin)."""
+    so, sn = sentences(old), sentences(new)
+    no, nn = {norm(x) for x in so}, {norm(x) for x in sn}
+    rem = [x for x in so if norm(x) not in nn]
+    add = [x for x in sn if norm(x) not in no]
+    out, used = [], set()
+    for a_ in add:
+        best, br = None, 0.0
+        for i, r in enumerate(rem):
+            if i in used:
+                continue
+            q = difflib.SequenceMatcher(None, r.lower(), a_.lower()).ratio()
+            if q > br:
+                best, br = i, q
+        if best is None or br < 0.5:
+            continue
+        used.add(best)
+        aw, bw = rem[best].split(), a_.split()
+        for op, a1, a2, b1, b2 in difflib.SequenceMatcher(None, aw, bw, autojunk=False).get_opcodes():
+            if op != "replace" or a2 - a1 > 4 or b2 - b1 > 4:
+                continue
+            o, n = " ".join(aw[a1:a2]).strip(".,;:"), " ".join(bw[b1:b2]).strip(".,;:")
+            if re.search(r"[A-Za-z]{3,}", o) and re.search(r"[A-Za-z]{3,}", n):
+                out.append("\u201c" + o + "\u201d yerine \u201c" + n + "\u201d")
+    return out[:limit]
+
+
+def yardim_verisi(old_d, new_d, old, new, found, cur_mid):
+    """Sohbet yardımcısının cevaplarında kullanacağı veriler (sayfaya JSON olarak gömülür)."""
+    fo, fn = extract_facts(old), extract_facts(new)
+    score, label, cls, comps = fed_sinyal(fn)
+    fiil = {"raise": "artırdı", "maintain": "sabit tuttu", "lower": "indirdi"}.get(fn["decision"], "karar aldı")
+    d = fn["dissent"]
+    if d and d["items"]:
+        names = ", ".join(x for it in d["items"] for x in it["names"])
+        yon = " ve ".join(sorted({"daha sıkı" if it["dir"] == "hawkish" else "daha gevşek" if it["dir"] == "dovish" else "yönü belirsiz" for it in d["items"]}))
+        karsi = f"karşı oy kullananlar: {names} ({yon} politika istediler)"
+    elif d:
+        karsi = "karşı oy var, yönü okunamadı"
+    else:
+        karsi = "karşı oy kullanan olmadı (oybirliği)"
+    chg, total = degisen_cumleler(old, new, limit=30)
+    v = {"karar_tarih": fmt_date(new_d), "onceki_tarih": fmt_date(old_d), "karar_fiil": fiil,
+         "aralik": range_fmt(fn["range"]) or "okunamadı", "oy": f"{fn['vote'][0]}–{fn['vote'][1]}" if fn["vote"] else "okunamadı",
+         "onceki_oy": f"{fo['vote'][0]}–{fo['vote'][1]}" if fo["vote"] else "", "karsi_cumle": karsi, "sinyal": label,
+         "degisimler": kisa_degisimler(old, new), "degisen_sayi": total, "dot": None, "ekonomi": [], "sonraki": "", "sonraki_ad": "",
+         "guncelleme": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    if found:
+        sd, sep = found
+        yillar, uzun = [], ""
+        for k, lab in enumerate(sep["labels"]):
+            m, n, lo_v, hi_v = dot_median(sep["levels"], k)
+            if m is None:
+                continue
+            if lab == "Longer run":
+                uzun = fr3(m)
+                continue
+            adim = None if cur_mid is None else int(round((m - cur_mid) / .25))
+            yillar.append({"yil": lab, "medyan": fr3(m), "adim": adim})
+        v["dot"] = {"tarih": fmt_date(sd), "mevcut": fr3(cur_mid) if cur_mid else "", "yillar": yillar, "uzun": uzun}
+        for tr, mm, pv, good in sep.get("econ", []):
+            vals = []
+            for k, lab in enumerate(sep["labels"]):
+                x = mm[k] if k < len(mm) else None
+                if x is None:
+                    continue
+                p = pv[k] if pv and k < len(pv) else None
+                dd = "" if p is None else ("=" if round(x - p, 1) == 0 else ("+" if x > p else "−") + fr(abs(round(x - p, 1))))
+                vals.append({"yil": lab_tr(lab), "v": fr(x), "d": dd})
+            v["ekonomi"].append({"ad": tr, "degerler": vals})
+    today = datetime.date.today().strftime("%Y%m%d")
+    nxt = next((x for x in MEETINGS if x > today), "")
+    if nxt:
+        v["sonraki"], v["sonraki_ad"] = nxt, fmt_date(nxt)
+    return v
+
+
+def yardimci_html(veri):
+    js = json.dumps(veri, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\!--")
+    return YARDIMCI.replace("@@VERI@@", js)
+
+
+
 def main():
     try:                                       # Fed metni alınamazsa temiz bir hata ver, site son çalışan halinde kalsın
         old_d, new_d = pick_latest_two()
@@ -922,6 +1096,7 @@ def main():
         sep = found[1]
         econ = econ_html(sep, AY_TR.get(sep["prev_label"], sep["prev_label"]))
     page = page.replace("<!--ECON-->", econ)
+    page = page.replace("<!--YARDIMCI-->", yardimci_html(yardim_verisi(old_d, new_d, old, new, found, cur_mid)))
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "site")
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
